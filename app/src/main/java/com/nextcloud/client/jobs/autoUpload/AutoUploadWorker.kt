@@ -7,7 +7,6 @@
 
 package com.nextcloud.client.jobs.autoUpload
 
-import android.app.Notification
 import android.content.Context
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.work.CoroutineWorker
@@ -26,6 +25,7 @@ import com.nextcloud.client.jobs.utils.UploadErrorNotificationManager
 import com.nextcloud.client.network.ConnectivityService
 import com.nextcloud.client.preferences.AppPreferences
 import com.nextcloud.utils.extensions.getLog
+import com.nextcloud.utils.extensions.trySetForeground
 import com.nextcloud.utils.extensions.isConflict
 import com.nextcloud.utils.extensions.isNonRetryable
 import com.nextcloud.utils.extensions.updateStatus
@@ -133,7 +133,10 @@ class AutoUploadWorker(
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
-        val notification = createNotification(context.getString(R.string.upload_files))
+        val notification = notificationManager.createSilentNotification(
+            context.getString(R.string.upload_files),
+            R.drawable.uploads
+        )
         return notificationManager.getForegroundInfo(notification)
     }
 
@@ -142,22 +145,9 @@ class AutoUploadWorker(
             context.getString(R.string.auto_upload_worker_start_text, localFolderName, remoteFolderName)
         } ?: context.getString(R.string.upload_files)
 
-        try {
-            setForeground(notificationManager.getForegroundInfo(createNotification(title)))
-        } catch (e: Exception) {
-            Log_OC.w(TAG, "⚠️ Could not set foreground service: ${e.message}")
-        }
+        val notification = notificationManager.createSilentNotification(title, R.drawable.uploads)
+        trySetForeground(notificationManager.getForegroundInfo(notification), TAG)
     }
-
-    private fun createNotification(title: String): Notification = notificationManager.notificationBuilder
-        .setContentTitle(title)
-        .setSmallIcon(R.drawable.uploads)
-        .setOngoing(true)
-        .setSound(null)
-        .setVibrate(null)
-        .setOnlyAlertOnce(true)
-        .setSilent(true)
-        .build()
 
     private fun getStartNotificationTitle(): Pair<String, String>? = try {
         val localPath = syncedFolder.localPath

@@ -34,6 +34,7 @@ import androidx.core.graphics.green
 import androidx.core.graphics.red
 import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
+import com.nextcloud.client.utils.HashUtil
 import com.nextcloud.utils.rotateBitmapViaExif
 import com.nextcloud.utils.view.ScreenMetrics.dpToPx
 import com.owncloud.android.MainApp
@@ -42,7 +43,6 @@ import com.owncloud.android.lib.common.utils.Log_OC
 import com.owncloud.android.lib.resources.users.Status
 import com.owncloud.android.lib.resources.users.StatusType
 import com.owncloud.android.ui.StatusDrawable
-import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
 import kotlin.math.max
 import kotlin.math.min
@@ -51,8 +51,6 @@ import com.nextcloud.utils.decodeSampledBitmapFromFile as decodeSampledBitmap
 
 object BitmapUtils {
     private const val TAG = "BitmapUtil"
-    private const val MD5_ALGORITHM = "MD5"
-    private const val HEX_BYTE_FORMAT = "%02x"
     private const val HEX_RADIX = 16
     private const val PALETTE_STEPS = 6
     private const val OPAQUE_ALPHA = 255
@@ -181,7 +179,7 @@ object BitmapUtils {
             lowercaseName
         } else {
             try {
-                md5(lowercaseName)
+                HashUtil.md5Hash(lowercaseName)
             } catch (_: NoSuchAlgorithmException) {
                 return primaryDarkColor()
             }
@@ -202,10 +200,6 @@ object BitmapUtils {
 
     private fun mixChannel(from: Int, to: Int, step: Int): Int =
         (from + (to - from) / PALETTE_STEPS.toFloat() * step).toInt()
-
-    private fun md5(value: String): String = MessageDigest.getInstance(MD5_ALGORITHM)
-        .digest(value.toByteArray())
-        .joinToString("") { HEX_BYTE_FORMAT.format(it) }
 
     fun bitmapToCircularBitmapDrawable(
         resources: Resources,

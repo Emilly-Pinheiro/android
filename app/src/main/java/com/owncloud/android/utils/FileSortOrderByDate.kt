@@ -14,22 +14,10 @@ import java.io.File
 /**
  * Sorts list by Date.
  */
-class FileSortOrderByDate(name: String, ascending: Boolean) : FileSortOrder(name, ascending) {
-    /**
-     * Sorts list by Date.
-     *
-     * @param files list of files to sort
-     */
-    override fun sortCloudFiles(
-        files: MutableList<OCFile>,
-        foldersBeforeFiles: Boolean,
-        favoritesFirst: Boolean
-    ): MutableList<OCFile> {
-        val multiplier = if (isAscending) 1 else -1
-        files.sortWith { o1: OCFile, o2: OCFile ->
-            multiplier * o1.modificationTimestamp.compareTo(o2.modificationTimestamp)
-        }
-        return super.sortCloudFiles(files, foldersBeforeFiles, favoritesFirst)
+class FileSortOrderByDate(name: String, ascending: Boolean) : FileSortOrder(name, ascending, SortType.DATE) {
+
+    override fun cloudFileComparator(): Comparator<OCFile> = Comparator { o1, o2 ->
+        sortMultiplier * o1.modificationTimestamp.compareTo(o2.modificationTimestamp)
     }
 
     /**
@@ -38,9 +26,8 @@ class FileSortOrderByDate(name: String, ascending: Boolean) : FileSortOrder(name
      * @param files list of files to sort
      */
     override fun sortTrashbinFiles(files: MutableList<TrashbinFile>): List<TrashbinFile> {
-        val multiplier = if (isAscending) 1 else -1
         files.sortWith { o1: TrashbinFile, o2: TrashbinFile ->
-            multiplier * o1.deletionTimestamp.compareTo(o2.deletionTimestamp)
+            sortMultiplier * o1.deletionTimestamp.compareTo(o2.deletionTimestamp)
         }
         return super.sortTrashbinFiles(files)
     }
@@ -51,9 +38,8 @@ class FileSortOrderByDate(name: String, ascending: Boolean) : FileSortOrder(name
      * @param files list of files to sort
      */
     override fun sortLocalFiles(files: MutableList<File>): List<File> {
-        val multiplier = if (isAscending) 1 else -1
         files.sortWith { o1: File, o2: File ->
-            multiplier * o1.lastModified().compareTo(o2.lastModified())
+            sortMultiplier * o1.lastModified().compareTo(o2.lastModified())
         }
         return files
     }

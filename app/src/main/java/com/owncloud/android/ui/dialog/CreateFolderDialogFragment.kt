@@ -39,6 +39,8 @@ import com.owncloud.android.lib.common.utils.Log_OC
 import com.owncloud.android.lib.resources.status.OCCapability
 import com.owncloud.android.ui.activity.ComponentsGetter
 import com.owncloud.android.ui.activity.FileDisplayActivity
+import com.owncloud.android.ui.dialog.extensions.positiveMaterialButton
+import com.owncloud.android.ui.dialog.extensions.themeButtons
 import com.owncloud.android.utils.KeyboardUtils
 import com.owncloud.android.utils.theme.ViewThemeUtils
 import kotlinx.coroutines.Dispatchers
@@ -84,19 +86,9 @@ class CreateFolderDialogFragment :
     }
 
     private fun bindButton() {
-        val dialog = dialog
-
-        if (dialog is AlertDialog) {
-            positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE) as? MaterialButton
-            positiveButton?.let {
-                it.isEnabled = false
-                viewThemeUtils.material.colorMaterialButtonPrimaryTonal(it)
-            }
-
-            val negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE) as? MaterialButton
-            negativeButton?.let {
-                viewThemeUtils.material.colorMaterialButtonPrimaryBorderless(it)
-            }
+        dialog?.themeButtons(viewThemeUtils)
+        positiveButton = dialog?.positiveMaterialButton()?.apply {
+            isEnabled = false
         }
     }
 

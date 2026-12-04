@@ -37,10 +37,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,11 +60,14 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nextcloud.ui.composeComponents.state.CenteredLoadingIndicator
+import com.nextcloud.ui.composeComponents.state.EmptyStateContent
+import com.nextcloud.ui.composeComponents.text.PulsingText
 import com.nextcloud.utils.AppConstants
+import com.nextcloud.utils.extensions.isHuman
 import com.nextcloud.utils.extensions.time
 import com.owncloud.android.R
 import com.owncloud.android.lib.resources.assistant.chat.model.ChatMessage
@@ -92,11 +93,19 @@ fun ChatContent(chatViewModel: ChatViewModel, modifier: Modifier = Modifier) {
 
     when (uiState) {
         is ChatUIState.Loading -> {
-            ChatLoadingContent(modifier)
+            CenteredLoadingIndicator(modifier)
         }
 
         is ChatUIState.Empty -> {
-            ChatEmptyContent(modifier)
+            EmptyStateContent(
+                modifier = modifier,
+                iconRes = R.drawable.ic_assistant,
+                titleRes = R.string.assistant_screen_empty_content_title,
+                descriptionRes = R.string.assistant_screen_empty_content_description,
+                iconSize = 48.dp,
+                iconTint = colorResource(R.color.secondary_text_color),
+                descriptionColor = colorResource(R.color.secondary_text_color)
+            )
         }
 
         is ChatUIState.Error -> {
@@ -166,7 +175,7 @@ private fun ChatMessageList(
         state = listState
     ) {
         items(messages, key = { it.id }) { message ->
-            if (message.role == "human") {
+            if (message.isHuman()) {
                 UserMessageItem(message)
             } else {
                 AssistantMessageItem(message)
@@ -183,54 +192,6 @@ private fun ChatMessageList(
 
         bottomSlot?.let {
             item { it() }
-        }
-    }
-}
-
-@Composable
-private fun ChatLoadingContent(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        CircularProgressIndicator()
-    }
-}
-
-@Composable
-private fun ChatEmptyContent(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_assistant),
-                contentDescription = null,
-                tint = colorResource(R.color.secondary_text_color),
-                modifier = Modifier.size(48.dp)
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = stringResource(R.string.assistant_screen_empty_content_title),
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-                color = colorResource(R.color.text_color)
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = stringResource(R.string.assistant_screen_empty_content_description),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = colorResource(R.color.secondary_text_color)
-            )
         }
     }
 }
@@ -282,20 +243,8 @@ private fun AssistantTypingIndicator() {
         contentAlignment = Alignment.CenterStart
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
-            AnimatedAssistantIcon()
-            Box(
-                modifier = Modifier
-                    .padding(start = 8.dp, end = 16.dp)
-                    .defaultMinSize(minHeight = MIN_CHAT_HEIGHT)
-                    .clip(
-                        RoundedCornerShape(
-                            topEnd = CHAT_BUBBLE_CORNER_RADIUS,
-                            topStart = CHAT_BUBBLE_CORNER_RADIUS,
-                            bottomEnd = CHAT_BUBBLE_CORNER_RADIUS
-                        )
-                    )
-                    .background(color = colorResource(R.color.bg_message_bubble))
-            ) {
+            AssistantAvatar(animated = true)
+            ChatMessageBubble(alignEnd = false) {
                 TypingAnimation()
             }
         }
@@ -303,17 +252,21 @@ private fun AssistantTypingIndicator() {
 }
 
 @Composable
-private fun AnimatedAssistantIcon() {
-    val infiniteTransition = rememberInfiniteTransition(label = "assistant_icon_animation")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(AppConstants.MILLIS_PER_SECOND, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scale_animation"
-    )
+private fun AssistantAvatar(animated: Boolean) {
+    val scale = if (animated) {
+        val infiniteTransition = rememberInfiniteTransition(label = "assistant_icon_animation")
+        infiniteTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(AppConstants.MILLIS_PER_SECOND, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "scale_animation"
+        ).value
+    } else {
+        1f
+    }
 
     Box(
         modifier = Modifier
@@ -327,31 +280,52 @@ private fun AnimatedAssistantIcon() {
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center,
-            modifier = Modifier.scale(scale)
+            modifier = if (animated) Modifier.scale(scale) else Modifier
         )
     }
 }
 
 @Composable
-private fun TypingAnimation() {
-    val infiniteTransition = rememberInfiniteTransition(label = "typing_animation")
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(600, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "typing_alpha"
-    )
-
-    Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.Start) {
-        Text(
-            text = stringResource(R.string.assistant_thinking),
-            style = TextStyle(
-                color = colorResource(R.color.text_color).copy(alpha = alpha),
-                fontSize = 16.sp
+private fun ChatMessageBubble(
+    alignEnd: Boolean,
+    copyText: String? = null,
+    content: @Composable () -> Unit
+) {
+    val bubbleModifier = Modifier
+        .padding(
+            start = if (alignEnd) 16.dp else 8.dp,
+            end = if (alignEnd) 8.dp else 16.dp
+        )
+        .defaultMinSize(minHeight = MIN_CHAT_HEIGHT)
+        .clip(
+            RoundedCornerShape(
+                topEnd = CHAT_BUBBLE_CORNER_RADIUS,
+                topStart = CHAT_BUBBLE_CORNER_RADIUS,
+                bottomStart = if (alignEnd) CHAT_BUBBLE_CORNER_RADIUS else 0.dp,
+                bottomEnd = if (alignEnd) 0.dp else CHAT_BUBBLE_CORNER_RADIUS
             )
+        )
+        .background(color = colorResource(R.color.bg_message_bubble))
+
+    if (copyText != null) {
+        CopyableMessageBubble(text = copyText, modifier = bubbleModifier, content = content)
+    } else {
+        Box(modifier = bubbleModifier) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun TypingAnimation() {
+    Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.Start) {
+        PulsingText(
+            text = stringResource(R.string.assistant_thinking),
+            color = colorResource(R.color.text_color),
+            style = TextStyle(fontSize = 16.sp),
+            durationMillis = 600,
+            easing = LinearEasing,
+            label = "typing_animation"
         )
     }
 }
@@ -391,34 +365,8 @@ private fun AssistantMessageItem(message: ChatMessage) {
         contentAlignment = Alignment.CenterStart
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Box(
-                modifier = Modifier
-                    .size(ASSISTANT_ICON_SIZE)
-                    .clip(CircleShape)
-                    .background(color = colorResource(R.color.bg_message_bubble)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_assistant),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.Center
-                )
-            }
-            CopyableMessageBubble(
-                text = message.content,
-                modifier = Modifier
-                    .padding(start = 8.dp, end = 16.dp)
-                    .defaultMinSize(minHeight = MIN_CHAT_HEIGHT)
-                    .clip(
-                        RoundedCornerShape(
-                            topEnd = CHAT_BUBBLE_CORNER_RADIUS,
-                            topStart = CHAT_BUBBLE_CORNER_RADIUS,
-                            bottomEnd = CHAT_BUBBLE_CORNER_RADIUS
-                        )
-                    )
-                    .background(color = colorResource(R.color.bg_message_bubble))
-            ) {
+            AssistantAvatar(animated = false)
+            ChatMessageBubble(alignEnd = false, copyText = message.content) {
                 MessageTextItem(message)
             }
         }
@@ -433,20 +381,7 @@ private fun UserMessageItem(message: ChatMessage) {
             .fillMaxWidth(),
         contentAlignment = Alignment.CenterEnd
     ) {
-        CopyableMessageBubble(
-            text = message.content,
-            modifier = Modifier
-                .padding(start = 16.dp, end = 8.dp)
-                .defaultMinSize(minHeight = MIN_CHAT_HEIGHT)
-                .clip(
-                    RoundedCornerShape(
-                        topEnd = CHAT_BUBBLE_CORNER_RADIUS,
-                        topStart = CHAT_BUBBLE_CORNER_RADIUS,
-                        bottomStart = CHAT_BUBBLE_CORNER_RADIUS
-                    )
-                )
-                .background(color = colorResource(R.color.bg_message_bubble))
-        ) {
+        ChatMessageBubble(alignEnd = true, copyText = message.content) {
             MessageTextItem(message)
         }
     }

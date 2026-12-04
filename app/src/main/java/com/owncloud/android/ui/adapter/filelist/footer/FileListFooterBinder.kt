@@ -10,7 +10,7 @@ import android.app.Activity
 import com.nextcloud.android.common.ui.theme.utils.ColorRole
 import com.nextcloud.client.preferences.AppPreferences
 import com.nextcloud.utils.extensions.setVisibleIf
-import com.owncloud.android.R
+import com.nextcloud.utils.text.DisplayTextFormatter
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.ui.interfaces.FileListAdapterListener
 import com.owncloud.android.utils.theme.ViewThemeUtils
@@ -36,18 +36,7 @@ internal class FileListFooterBinder(
         val foldersCount = files.count { it.isFolder }
         val filesCount = files.count { !it.isFolder && (!it.isHidden || showHiddenFiles) }
 
-        return listOfNotNull(
-            quantityText(R.plurals.file_list__footer__file, filesCount),
-            quantityText(R.plurals.file_list__footer__folder, foldersCount)
-        ).joinToString(SUMMARY_SEPARATOR)
-    }
-
-    private fun quantityText(pluralsRes: Int, count: Int): String? = count.takeIf { it > 0 }?.let {
-        activity.resources.getQuantityString(pluralsRes, it, it)
+        return DisplayTextFormatter.formatFileFolderCount(activity.resources, filesCount, foldersCount)
     }
     // endregion
-
-    companion object {
-        private const val SUMMARY_SEPARATOR = ", "
-    }
 }

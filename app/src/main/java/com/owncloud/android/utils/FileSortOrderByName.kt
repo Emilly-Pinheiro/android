@@ -10,7 +10,6 @@ package com.owncloud.android.utils
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.lib.resources.files.model.ServerFileInterface
 import com.owncloud.android.lib.resources.trashbin.model.TrashbinFile
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings
 import com.owncloud.android.utils.sort.AlphanumericComparator
 import java.io.File
 import java.util.Locale
@@ -18,19 +17,11 @@ import java.util.Locale
 /**
  * Sorts list by Name.
  */
-class FileSortOrderByName internal constructor(name: String?, ascending: Boolean) : FileSortOrder(name!!, ascending) {
-    /**
-     *
-     * @param files files to sort
-     */
-    @SuppressFBWarnings("Bx")
-    override fun sortCloudFiles(
-        files: MutableList<OCFile>,
-        foldersBeforeFiles: Boolean,
-        favoritesFirst: Boolean
-    ): MutableList<OCFile> {
-        val sortedByName = sortOnlyByName(files)
-        return super.sortCloudFiles(sortedByName, foldersBeforeFiles, favoritesFirst)
+class FileSortOrderByName internal constructor(name: String?, ascending: Boolean) :
+    FileSortOrder(name!!, ascending, SortType.ALPHABET) {
+
+    override fun cloudFileComparator(): Comparator<OCFile> = Comparator { o1, o2 ->
+        sortMultiplier * AlphanumericComparator.compare(o1, o2)
     }
 
     /**
@@ -39,25 +30,13 @@ class FileSortOrderByName internal constructor(name: String?, ascending: Boolean
      * @param files files to sort
      */
     override fun sortTrashbinFiles(files: MutableList<TrashbinFile>): List<TrashbinFile> {
-        val sortedByName = sortServerFiles(files)
-        return super.sortTrashbinFiles(sortedByName)
-    }
-
-    private fun <T : ServerFileInterface> sortServerFiles(files: MutableList<T>): MutableList<T> {
-        files.sortWith { o1: ServerFileInterface, o2: ServerFileInterface ->
-            when {
-                o1.isFolder && o2.isFolder -> sortMultiplier * AlphanumericComparator.compare(o1, o2)
-                o1.isFolder -> -1
-                o2.isFolder -> 1
-                else -> sortMultiplier * AlphanumericComparator.compare(o1, o2)
-            }
-        }
-        return files
-    }
-
-    private fun sortOnlyByName(files: MutableList<OCFile>): MutableList<OCFile> {
-        files.sortWith { o1: OCFile, o2: OCFile -> sortMultiplier * AlphanumericComparator.compare(o1, o2) }
-        return files
+        files.sortWith(
+            compareFoldersFirst(
+                isFolder = ServerFileInterface::isFolder,
+                compareFolders = { o1, o2 -> AlphanumericComparator.compare(o1, o2) }
+            )
+        )
+        return super.sortTrashbinFiles(files)
     }
 
     /**
@@ -66,21 +45,20 @@ class FileSortOrderByName internal constructor(name: String?, ascending: Boolean
      * @param files files to sort
      */
     override fun sortLocalFiles(files: MutableList<File>): List<File> {
-        files.sortWith { o1: File, o2: File ->
-            when {
-                o1.isDirectory && o2.isDirectory -> sortMultiplier * o1.path.lowercase(Locale.getDefault())
-                    .compareTo(o2.path.lowercase(Locale.getDefault()))
-
-                o1.isDirectory -> -1
-
-                o2.isDirectory -> 1
-
-                else -> sortMultiplier * AlphanumericComparator.compare(
-                    o1.path.lowercase(Locale.getDefault()),
-                    o2.path.lowercase(Locale.getDefault())
-                )
-            }
-        }
+        files.sortWith(
+            compareFoldersFirst(
+                isFolder = File::isDirectory,
+                compareFolders = { o1, o2 ->
+                    o1.path.lowercase(Locale.getDefault()).compareTo(o2.path.lowercase(Locale.getDefault()))
+                },
+                compareFiles = { o1, o2 ->
+                    AlphanumericComparator.compare(
+                        o1.path.lowercase(Locale.getDefault()),
+                        o2.path.lowercase(Locale.getDefault())
+                    )
+                }
+            )
+        )
         return files
     }
 }

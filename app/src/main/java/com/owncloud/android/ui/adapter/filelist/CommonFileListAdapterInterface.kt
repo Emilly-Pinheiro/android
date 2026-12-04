@@ -10,9 +10,10 @@ package com.owncloud.android.ui.adapter.filelist
 import com.nextcloud.client.account.User
 import com.owncloud.android.datamodel.FileDataStorageManager
 import com.owncloud.android.datamodel.OCFile
+import com.owncloud.android.ui.adapter.SelectableListAdapter
 import com.owncloud.android.utils.FileSortOrder
 
-interface CommonFileListAdapterInterface {
+interface CommonFileListAdapterInterface : SelectableListAdapter<OCFile> {
     fun isMultiSelect(): Boolean
     fun cancelAllPendingTasks()
     fun getItemPosition(file: OCFile): Int
@@ -29,11 +30,6 @@ interface CommonFileListAdapterInterface {
     fun setSortOrder(mFile: OCFile?, sortOrder: FileSortOrder)
     fun addCheckedFile(file: OCFile)
     fun isCheckedFile(file: OCFile): Boolean
-    fun getCheckedItems(): Set<OCFile>
     fun removeCheckedFile(file: OCFile)
-    fun notifyItemChanged(file: OCFile)
-    fun getFilesCount(): Int
-    fun setMultiSelect(isMultiSelect: Boolean)
-    fun clearCheckedItems()
     fun selectAll(value: Boolean)
 }

@@ -13,19 +13,18 @@ import com.nextcloud.client.assistant.model.AssistantScreenState
 import com.nextcloud.client.assistant.model.ScreenOverlayState
 import com.nextcloud.client.assistant.repository.local.AssistantLocalRepository
 import com.nextcloud.client.assistant.repository.remote.AssistantRemoteRepository
+import com.nextcloud.client.utils.CoroutinePoller
 import com.nextcloud.utils.AppConstants.MILLIS_PER_SECOND
 import com.owncloud.android.R
 import com.owncloud.android.lib.common.utils.Log_OC
 import com.owncloud.android.lib.resources.assistant.v2.model.Task
 import com.owncloud.android.lib.resources.assistant.v2.model.TaskTypeData
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class AssistantViewModel(
@@ -71,7 +70,7 @@ class AssistantViewModel(
     private val _filteredTaskList = MutableStateFlow<List<Task>?>(null)
     val filteredTaskList: StateFlow<List<Task>?> = _filteredTaskList
 
-    private var pollingJob: Job? = null
+    private val poller = CoroutinePoller(viewModelScope, POLLING_INTERVAL_MS)
 
     init {
         observeScreenState()
@@ -80,43 +79,40 @@ class AssistantViewModel(
 
     // region task polling
     fun startPolling(sessionId: Long?) {
-        stopPolling()
-
-        pollingJob = viewModelScope.launch(Dispatchers.IO) {
-            try {
-                while (isActive) {
-                    delay(POLLING_INTERVAL_MS)
-                    val taskType = _selectedTaskType.value ?: continue
-                    if (!taskType.isChat()) {
-                        Log_OC.d(TAG, "Polling task list")
-                        pollTaskList()
-                    }
-                }
-            } finally {
-                Log_OC.d(TAG, "Polling cancelled, sessionId: $sessionId")
+        poller.start(
+            onStopped = { Log_OC.d(TAG, "Polling cancelled, sessionId: $sessionId") }
+        ) {
+            val taskType = _selectedTaskType.value ?: return@start
+            if (!taskType.isChat()) {
+                Log_OC.d(TAG, "Polling task list")
+                refreshTaskList(showErrorOnFailure = false)
             }
         }
     }
 
     fun stopPolling() {
-        pollingJob?.cancel()
-        pollingJob = null
+        poller.stop()
     }
     // endregion
 
-    private suspend fun pollTaskList() {
-        val taskType = _selectedTaskType.value?.id ?: return
+    private suspend fun refreshTaskList(showErrorOnFailure: Boolean) {
+        val taskTypeId = _selectedTaskType.value?.id ?: return
 
-        val cachedTasks = localRepository.getCachedTasks(accountName, taskType)
+        val cachedTasks = localRepository.getCachedTasks(accountName, taskTypeId)
         if (cachedTasks.isNotEmpty()) {
             _filteredTaskList.value = cachedTasks.sortedByDescending { it.id }
         }
 
-        val result = remoteRepository.getTaskList(taskType)
+        val result = remoteRepository.getTaskList(taskTypeId)
         if (result != null) {
             taskList = result
-            _filteredTaskList.value = taskList?.sortedByDescending { it.id }
+            _filteredTaskList.value = result.sortedByDescending { it.id }
             localRepository.cacheTasks(result, accountName)
+            if (showErrorOnFailure) {
+                updateSnackbarMessage(null)
+            }
+        } else if (showErrorOnFailure) {
+            updateSnackbarMessage(R.string.assistant_screen_task_list_error_state_message)
         }
     }
 
@@ -199,21 +195,7 @@ class AssistantViewModel(
     }
 
     fun fetchTaskList() = viewModelScope.launch(Dispatchers.IO) {
-        val taskTypeId = _selectedTaskType.value?.id ?: return@launch
-
-        val cached = localRepository.getCachedTasks(accountName, taskTypeId)
-        if (cached.isNotEmpty()) {
-            _filteredTaskList.update {
-                cached.sortedByDescending { it.id }
-            }
-        }
-
-        remoteRepository.getTaskList(taskTypeId)?.let { result ->
-            taskList = result
-            _filteredTaskList.value = result.sortedByDescending { it.id }
-            localRepository.cacheTasks(result, accountName)
-            updateSnackbarMessage(null)
-        } ?: updateSnackbarMessage(R.string.assistant_screen_task_list_error_state_message)
+        refreshTaskList(showErrorOnFailure = true)
     }
 
     fun deleteTask(id: Long) = viewModelScope.launch(Dispatchers.IO) {
@@ -288,5 +270,9 @@ class AssistantViewModel(
         _filteredTaskList.update { currentList ->
             currentList?.filter { it.id != id }
         }
+    }
+
+    override fun onCleared() {
+        stopPolling()
     }
 }

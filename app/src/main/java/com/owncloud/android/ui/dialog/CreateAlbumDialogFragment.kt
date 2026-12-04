@@ -29,6 +29,8 @@ import com.owncloud.android.R
 import com.owncloud.android.databinding.CreateAlbumDialogBinding
 import com.owncloud.android.datamodel.FileDataStorageManager
 import com.owncloud.android.ui.activity.ComponentsGetter
+import com.owncloud.android.ui.dialog.extensions.positiveMaterialButton
+import com.owncloud.android.ui.dialog.extensions.themeButtons
 import com.owncloud.android.utils.KeyboardUtils
 import com.owncloud.android.utils.theme.ViewThemeUtils
 import javax.inject.Inject
@@ -65,19 +67,9 @@ class CreateAlbumDialogFragment :
     }
 
     private fun bindButton() {
-        val dialog = dialog
-
-        if (dialog is AlertDialog) {
-            positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE) as? MaterialButton
-            positiveButton?.let {
-                it.isEnabled = false
-                viewThemeUtils.material.colorMaterialButtonPrimaryTonal(it)
-            }
-
-            val negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE) as? MaterialButton
-            negativeButton?.let {
-                viewThemeUtils.material.colorMaterialButtonPrimaryBorderless(it)
-            }
+        dialog?.themeButtons(viewThemeUtils)
+        positiveButton = dialog?.positiveMaterialButton()?.apply {
+            isEnabled = false
         }
     }
 

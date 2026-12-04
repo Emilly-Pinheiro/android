@@ -11,52 +11,34 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.os.Bundle
 import android.text.style.StyleSpan
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.annotation.IdRes
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.os.BundleCompat
 import androidx.core.os.bundleOf
 import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
-import androidx.fragment.app.FragmentManager
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.nextcloud.android.common.ui.theme.utils.ColorRole
 import com.nextcloud.android.lib.resources.clientintegration.Endpoint
 import com.nextcloud.client.account.CurrentAccountProvider
-import com.nextcloud.client.di.Injectable
 import com.nextcloud.client.di.ViewModelFactory
-import com.nextcloud.utils.SnackbarUtil
+import com.nextcloud.ui.actions.BaseActionsBottomSheet
 import com.nextcloud.utils.avatar.AvatarGenerationListener
 import com.nextcloud.utils.avatar.AvatarGenerator
 import com.nextcloud.utils.text.DisplayTextFormatter
 import com.nextcloud.utils.text.SpanFormatter
 import com.nextcloud.utils.thumbnail.ThumbnailArguments
+import com.nextcloud.utils.thumbnail.ThumbnailGenerator
 import com.owncloud.android.R
-import com.owncloud.android.databinding.FileActionsBottomSheetBinding
 import com.owncloud.android.databinding.FileActionsBottomSheetItemBinding
+import com.owncloud.android.datamodel.AutoUploadFolderProvider
 import com.owncloud.android.datamodel.FileDataStorageManager
 import com.owncloud.android.datamodel.OCFile
-import com.owncloud.android.datamodel.AutoUploadFolderProvider
 import com.owncloud.android.lib.resources.files.model.FileLockType
 import com.owncloud.android.ui.activity.ComponentsGetter
-import com.nextcloud.utils.thumbnail.ThumbnailGenerator
-import com.owncloud.android.utils.theme.ViewThemeUtils
 import javax.inject.Inject
 
-class FileActionsBottomSheet :
-    BottomSheetDialogFragment(),
-    Injectable {
-
-    @Inject
-    lateinit var viewThemeUtils: ViewThemeUtils
+class FileActionsBottomSheet : BaseActionsBottomSheet() {
 
     @Inject
     lateinit var vmFactory: ViewModelFactory
@@ -78,23 +60,14 @@ class FileActionsBottomSheet :
 
     private lateinit var viewModel: FileActionsViewModel
 
-    private var _binding: FileActionsBottomSheetBinding? = null
-    val binding
-        get() = _binding!!
-
     private lateinit var componentsGetter: ComponentsGetter
 
     private var endpoints: List<Endpoint>? = mutableListOf()
 
     private lateinit var clientIntegration: ClientIntegration
 
-    fun interface ResultListener {
-        fun onResult(@IdRes actionId: Int)
-    }
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    override fun onInitializeContent() {
         viewModel = ViewModelProvider(this, vmFactory)[FileActionsViewModel::class.java]
-        _binding = FileActionsBottomSheetBinding.inflate(inflater, container, false)
 
         viewModel.uiState.observe(viewLifecycleOwner, this::handleState)
 
@@ -108,19 +81,11 @@ class FileActionsBottomSheet :
             BundleCompat.getParcelableArrayList(bundle, FileActionsViewModel.ARG_ENDPOINTS, Endpoint::class.java)
         } ?: mutableListOf()
 
-        val bottomSheetDialog = dialog as BottomSheetDialog
-        bottomSheetDialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        bottomSheetDialog.behavior.skipCollapsed = true
-
-        viewThemeUtils.platform.colorViewBackground(binding.bottomSheet, ColorRole.SURFACE)
-
         clientIntegration = ClientIntegration(this, currentUserProvider.user, requireContext())
-
-        return binding.root
     }
 
     private fun handleState(state: FileActionsViewModel.UiState) {
-        toggleLoadingOrContent(state)
+        updateLoadingVisibility(state is FileActionsViewModel.UiState.Loading)
         when (state) {
             is FileActionsViewModel.UiState.LoadedForSingleFile -> {
                 loadFileThumbnail(state.titleFile)
@@ -139,12 +104,7 @@ class FileActionsBottomSheet :
 
             FileActionsViewModel.UiState.Loading -> Unit
 
-            FileActionsViewModel.UiState.Error -> {
-                activity?.let {
-                    SnackbarUtil.show(it, R.string.error_file_actions)
-                }
-                dismissAllowingStateLoss()
-            }
+            FileActionsViewModel.UiState.Error -> showActionErrorAndDismiss()
         }
     }
 
@@ -158,49 +118,12 @@ class FileActionsBottomSheet :
         }
     }
 
-    private fun setMultipleFilesThumbnail() {
-        context?.let {
-            val drawable = viewThemeUtils.platform.tintDrawable(it, R.drawable.file_multiple, ColorRole.PRIMARY)
-            binding.thumbnailLayout.thumbnail.setImageDrawable(drawable)
-        }
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
-    }
-
     override fun onAttach(context: Context) {
         super.onAttach(context)
         require(context is ComponentsGetter) {
             "Context is not a ComponentsGetter"
         }
         this.componentsGetter = context
-    }
-
-    fun setResultListener(
-        fragmentManager: FragmentManager,
-        lifecycleOwner: LifecycleOwner,
-        listener: ResultListener
-    ): FileActionsBottomSheet {
-        fragmentManager.setFragmentResultListener(REQUEST_KEY, lifecycleOwner) { _, result ->
-            @IdRes val actionId = result.getInt(RESULT_KEY_ACTION_ID, -1)
-            if (actionId != -1) {
-                listener.onResult(actionId)
-            }
-        }
-        return this
-    }
-
-    private fun toggleLoadingOrContent(state: FileActionsViewModel.UiState) {
-        if (state is FileActionsViewModel.UiState.Loading) {
-            binding.bottomSheetLoading.isVisible = true
-            binding.bottomSheetHeader.isVisible = false
-            viewThemeUtils.platform.colorCircularProgressBar(binding.bottomSheetLoading, ColorRole.PRIMARY)
-        } else {
-            binding.bottomSheetLoading.isVisible = false
-            binding.bottomSheetHeader.isVisible = true
-        }
     }
 
     private fun displayActions(file: OCFile?, actions: List<FileAction>) {
@@ -298,19 +221,12 @@ class FileActionsBottomSheet :
         binding.title.text = resources.getQuantityString(R.plurals.file_list__footer__file, fileCount, fileCount)
     }
 
-    private fun inflateActionView(action: FileAction): View {
-        val itemBinding = FileActionsBottomSheetItemBinding.inflate(layoutInflater, binding.fileActionsList, false)
-            .apply {
-                root.setOnClickListener {
-                    action.toggledFavorite()?.let { showAction(it, viewThemeUtils) }
-                    viewModel.onClick(action)
-                }
-                showAction(action, viewThemeUtils)
-            }
-        return itemBinding.root
+    private fun inflateActionView(action: FileAction): View = inflateActionItemView(action) { itemBinding ->
+        action.toggledFavorite()?.let { bindAction(itemBinding, it) }
+        viewModel.onClick(action)
     }
 
-    private fun dispatchActionClick(id: Int?) {
+    override fun dispatchActionClick(id: Int?) {
         if (id == null) {
             return
         }
@@ -322,8 +238,11 @@ class FileActionsBottomSheet :
             dismiss()
         }
 
-        fragmentManager.setFragmentResult(REQUEST_KEY, bundleOf(RESULT_KEY_ACTION_ID to id))
-        fragmentManager.clearFragmentResultListener(REQUEST_KEY)
+        fragmentManager.setFragmentResult(
+            BaseActionsBottomSheet.REQUEST_KEY,
+            bundleOf(BaseActionsBottomSheet.RESULT_KEY_ACTION_ID to id)
+        )
+        fragmentManager.clearFragmentResultListener(BaseActionsBottomSheet.REQUEST_KEY)
 
         if (isFavoriteToggle) {
             val delay = resources.getInteger(android.R.integer.config_mediumAnimTime).toLong()
@@ -332,9 +251,6 @@ class FileActionsBottomSheet :
     }
 
     companion object {
-        private const val REQUEST_KEY = "REQUEST_KEY_ACTION"
-        private const val RESULT_KEY_ACTION_ID = "RESULT_KEY_ACTION_ID"
-
         @JvmStatic
         @JvmOverloads
         fun newInstance(
@@ -367,17 +283,5 @@ class FileActionsBottomSheet :
             }
             arguments = argsBundle
         }
-    }
-}
-
-private fun FileActionsBottomSheetItemBinding.showAction(action: FileAction, viewThemeUtils: ViewThemeUtils) {
-    text.setText(action.title)
-    if (action.icon != null) {
-        val context = root.context
-        val drawable = viewThemeUtils.platform.tintDrawable(
-            context,
-            AppCompatResources.getDrawable(context, action.icon)!!
-        )
-        icon.setImageDrawable(drawable)
     }
 }

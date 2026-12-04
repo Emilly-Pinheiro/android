@@ -8,6 +8,7 @@
 package com.nextcloud.repository
 
 import android.content.Context
+import com.nextcloud.client.account.User
 import com.nextcloud.client.account.UserAccountManager
 import com.nextcloud.client.di.ApplicationScope
 import com.nextcloud.common.NextcloudClient
@@ -35,18 +36,15 @@ class RemoteClientRepository @Inject constructor(
 
     override fun getNextcloudClient(onComplete: (NextcloudClient) -> Unit) {
         scope.launch(Dispatchers.IO) {
-            try {
-                val client = clientFactory.getNextcloudClientFor(accountManager.user.toOwnCloudAccount(), context)
-                onComplete(client)
-            } catch (e: Exception) {
-                Log_OC.d(TAG, "Exception caught getNextcloudClient(): $e")
-            }
+            getNextcloudClient()?.let(onComplete)
         }
     }
 
-    override suspend fun getNextcloudClient(): NextcloudClient? = withContext(Dispatchers.IO) {
+    override suspend fun getNextcloudClient(): NextcloudClient? = getNextcloudClient(accountManager.user)
+
+    override suspend fun getNextcloudClient(user: User): NextcloudClient? = withContext(Dispatchers.IO) {
         try {
-            clientFactory.getNextcloudClientFor(accountManager.user.toOwnCloudAccount(), context)
+            clientFactory.getNextcloudClientFor(user.toOwnCloudAccount(), context)
         } catch (e: Exception) {
             Log_OC.d(TAG, "Exception caught getNextcloudClient(): $e")
             null
@@ -55,18 +53,15 @@ class RemoteClientRepository @Inject constructor(
 
     override fun getOwncloudClient(onComplete: (OwnCloudClient) -> Unit) {
         scope.launch(Dispatchers.IO) {
-            try {
-                val client = clientFactory.getClientFor(accountManager.user.toOwnCloudAccount(), context)
-                onComplete(client)
-            } catch (e: Exception) {
-                Log_OC.d(TAG, "Exception caught getOwncloudClient(): $e")
-            }
+            getOwncloudClient()?.let(onComplete)
         }
     }
 
-    override suspend fun getOwncloudClient(): OwnCloudClient? = withContext(Dispatchers.IO) {
+    override suspend fun getOwncloudClient(): OwnCloudClient? = getOwncloudClient(accountManager.user)
+
+    override suspend fun getOwncloudClient(user: User): OwnCloudClient? = withContext(Dispatchers.IO) {
         try {
-            clientFactory.getClientFor(accountManager.user.toOwnCloudAccount(), context)
+            clientFactory.getClientFor(user.toOwnCloudAccount(), context)
         } catch (e: Exception) {
             Log_OC.d(TAG, "Exception caught getOwncloudClient(): $e")
             null

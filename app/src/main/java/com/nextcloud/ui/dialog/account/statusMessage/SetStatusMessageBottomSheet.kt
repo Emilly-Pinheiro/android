@@ -28,9 +28,7 @@ import com.nextcloud.client.account.User
 import com.nextcloud.client.account.UserAccountManager
 import com.nextcloud.client.core.AsyncRunner
 import com.nextcloud.client.di.Injectable
-import com.nextcloud.ui.dialog.account.statusMessage.task.ClearStatusTask
-import com.nextcloud.ui.dialog.account.statusMessage.task.SetPredefinedCustomStatusTask
-import com.nextcloud.ui.dialog.account.statusMessage.task.SetUserDefinedCustomStatusTask
+import com.nextcloud.ui.dialog.account.statusMessage.task.StatusOperationTask
 import com.nextcloud.utils.SnackbarUtil
 import com.nextcloud.utils.text.DisplayTextFormatter
 import com.owncloud.android.R
@@ -267,34 +265,30 @@ class SetStatusMessageBottomSheet(val user: User, val currentStatus: Status?) :
 
     private fun clearStatus() {
         asyncRunner.postQuickTask(
-            ClearStatusTask(accountManager.currentOwnCloudAccount?.savedAccount, context),
+            StatusOperationTask.clearStatus(accountManager.currentOwnCloudAccount?.savedAccount, context),
             { dismiss(it) }
         )
     }
 
     private fun setStatusMessage() {
-        if (selectedPredefinedMessageId != null) {
-            asyncRunner.postQuickTask(
-                SetPredefinedCustomStatusTask(
-                    selectedPredefinedMessageId!!,
-                    clearAt,
-                    accountManager.currentOwnCloudAccount?.savedAccount,
-                    context
-                ),
-                { dismiss(it) }
+        val account = accountManager.currentOwnCloudAccount?.savedAccount
+        val task = if (selectedPredefinedMessageId != null) {
+            StatusOperationTask.setPredefinedCustomStatus(
+                selectedPredefinedMessageId!!,
+                clearAt,
+                account,
+                context
             )
         } else {
-            asyncRunner.postQuickTask(
-                SetUserDefinedCustomStatusTask(
-                    binding.customStatusInput.text.toString(),
-                    binding.emoji.text.toString(),
-                    clearAt,
-                    accountManager.currentOwnCloudAccount?.savedAccount,
-                    context
-                ),
-                { dismiss(it) }
+            StatusOperationTask.setUserDefinedCustomStatus(
+                binding.customStatusInput.text.toString(),
+                binding.emoji.text.toString(),
+                clearAt,
+                account,
+                context
             )
         }
+        asyncRunner.postQuickTask(task, { dismiss(it) })
     }
 
     private fun dismiss(boolean: Boolean) {

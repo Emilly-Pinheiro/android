@@ -8,11 +8,6 @@
 package com.nextcloud.client.assistant.translate
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nextcloud.client.assistant.AssistantViewModel
 import com.nextcloud.client.assistant.model.AssistantScreenState
+import com.nextcloud.ui.composeComponents.text.PulsingText
 import com.nextcloud.utils.extensions.getActivity
 import com.owncloud.android.R
 import com.owncloud.android.lib.resources.assistant.v2.model.TranslationLanguage
@@ -239,25 +235,14 @@ private fun TranslationSection(
     }
 }
 
-@Suppress("MagicNumber")
 @Composable
 private fun TranslatingShimmer(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "alpha"
-    )
-
     Column(modifier = modifier) {
-        Text(
+        PulsingText(
             text = stringResource(R.string.translation_screen_translating),
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+            label = "shimmer",
             modifier = Modifier.padding(vertical = 4.dp)
         )
     }

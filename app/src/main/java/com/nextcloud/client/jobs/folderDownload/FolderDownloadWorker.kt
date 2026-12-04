@@ -14,8 +14,9 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.nextcloud.client.account.UserAccountManager
 import com.nextcloud.client.jobs.BackgroundJobManagerImpl
-import com.nextcloud.client.jobs.download.FileDownloadHelper
+import com.nextcloud.client.jobs.download.DownloadedFilePersister
 import com.nextcloud.utils.AppConstants
+import com.nextcloud.utils.extensions.trySetForeground
 import com.owncloud.android.datamodel.FileDataStorageManager
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.lib.common.OwnCloudClientManagerFactory
@@ -90,8 +91,6 @@ class FolderDownloadWorker(
         trySetForeground(folder)
         pendingDownloads.add(folder.fileId)
 
-        val downloadHelper = FileDownloadHelper.instance()
-
         return withContext(Dispatchers.IO) {
             try {
                 val account = user.toOwnCloudAccount()
@@ -130,9 +129,7 @@ class FolderDownloadWorker(
                     val operationResult = operation.execute(client)
 
                     if (operationResult?.isSuccess == true && operation.downloadType === DownloadType.DOWNLOAD) {
-                        getOCFile(operation)?.let { ocFile ->
-                            downloadHelper.saveFile(ocFile, operation, storageManager)
-                        }
+                        DownloadedFilePersister.resolveAndSave(operation, storageManager)
                     }
 
                     if (operationResult?.isSuccess != true) {
@@ -186,20 +183,8 @@ class FolderDownloadWorker(
     }
 
     private suspend fun trySetForeground(folder: OCFile) {
-        try {
-            val foregroundInfo = notificationManager.getForegroundInfo(folder)
-            setForeground(foregroundInfo)
-        } catch (e: Exception) {
-            Log_OC.w(TAG, "⚠️ could not set foreground service: ${e.message}")
-        }
+        trySetForeground(notificationManager.getForegroundInfo(folder), TAG)
     }
-
-    private fun getOCFile(operation: DownloadFileOperation): OCFile? = storageManager.getFileById(operation.file.fileId)
-        ?: storageManager.getFileByDecryptedRemotePath(operation.file.remotePath)
-        ?: run {
-            Log_OC.e(TAG, "could not resolve OCFile for save: ${operation.file.remotePath}")
-            null
-        }
 
     private fun getFiles(folder: OCFile, storageManager: FileDataStorageManager): List<OCFile> =
         storageManager.getFolderContent(folder, false)

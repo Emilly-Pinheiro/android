@@ -10,7 +10,6 @@ package com.owncloud.android.ui.adapter;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -56,7 +55,8 @@ import static com.owncloud.android.datamodel.OCFile.ROOT_PATH;
 /**
  * Adapter for the trashbin view
  */
-public class TrashbinListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+public class TrashbinListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
+    implements SelectableListAdapter<TrashbinFile> {
 
     private static final int TRASHBIN_ITEM = 100;
     private static final int TRASHBIN_FOOTER = 101;
@@ -234,25 +234,7 @@ public class TrashbinListAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
             }
         }
 
-        return generateFooterText(filesCount, foldersCount);
-    }
-
-    private String generateFooterText(int filesCount, int foldersCount) {
-        String output;
-        Resources resources = context.getResources();
-
-        if (filesCount + foldersCount <= 0) {
-            output = "";
-        } else if (foldersCount <= 0) {
-            output = resources.getQuantityString(R.plurals.file_list__footer__file, filesCount, filesCount);
-        } else if (filesCount <= 0) {
-            output = resources.getQuantityString(R.plurals.file_list__footer__folder, foldersCount, foldersCount);
-        } else {
-            output = resources.getQuantityString(R.plurals.file_list__footer__file, filesCount, filesCount) + ", " +
-                    resources.getQuantityString(R.plurals.file_list__footer__folder, foldersCount, foldersCount);
-        }
-
-        return output;
+        return DisplayTextFormatter.formatFileFolderCount(context.getResources(), filesCount, foldersCount);
     }
 
     private void setThumbnail(TrashbinFile file, ImageView thumbnailView) {

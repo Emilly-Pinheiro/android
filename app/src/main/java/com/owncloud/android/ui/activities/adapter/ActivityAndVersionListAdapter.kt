@@ -42,17 +42,7 @@ class ActivityAndVersionListAdapter(
             items.sortByDescending { it.timestamp() }
         }
 
-        var sTime = ""
-        for (item in items) {
-            val time = getHeaderDateString(context, item.timestamp() ?: continue).toString()
-            if (!sTime.equals(time, ignoreCase = true)) {
-                sTime = time
-                values.add(sTime)
-            }
-            if (item != null) {
-                values.add(item)
-            }
-        }
+        appendGroupedByHeader(items.filterNotNull()) { it.timestamp() }
 
         notifyDataSetChanged()
     }

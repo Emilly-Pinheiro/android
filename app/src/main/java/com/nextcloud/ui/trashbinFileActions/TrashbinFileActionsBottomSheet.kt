@@ -6,74 +6,31 @@
  */
 package com.nextcloud.ui.trashbinFileActions
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import androidx.annotation.IdRes
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.os.bundleOf
 import androidx.core.view.isEmpty
 import androidx.core.view.isVisible
-import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.setFragmentResult
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.nextcloud.android.common.ui.theme.utils.ColorRole
-import com.nextcloud.client.account.CurrentAccountProvider
-import com.nextcloud.client.di.Injectable
 import com.nextcloud.client.di.ViewModelFactory
-import com.nextcloud.utils.SnackbarUtil
+import com.nextcloud.ui.actions.BaseActionsBottomSheet
 import com.nextcloud.utils.extensions.toOCFile
 import com.nextcloud.utils.thumbnail.ThumbnailArguments
-import com.owncloud.android.R
-import com.owncloud.android.databinding.FileActionsBottomSheetBinding
-import com.owncloud.android.databinding.FileActionsBottomSheetItemBinding
-import com.owncloud.android.datamodel.FileDataStorageManager
-import com.owncloud.android.datamodel.AutoUploadFolderProvider
-import com.owncloud.android.lib.resources.trashbin.model.TrashbinFile
 import com.nextcloud.utils.thumbnail.ThumbnailGenerator
-import com.owncloud.android.utils.theme.ViewThemeUtils
+import com.owncloud.android.R
+import com.owncloud.android.lib.resources.trashbin.model.TrashbinFile
 import javax.inject.Inject
 
-class TrashbinFileActionsBottomSheet :
-    BottomSheetDialogFragment(),
-    Injectable {
-
-    @Inject
-    lateinit var viewThemeUtils: ViewThemeUtils
+class TrashbinFileActionsBottomSheet : BaseActionsBottomSheet() {
 
     @Inject
     lateinit var vmFactory: ViewModelFactory
-
-    @Inject
-    lateinit var currentUserProvider: CurrentAccountProvider
-
-    @Inject
-    lateinit var storageManager: FileDataStorageManager
-
-    @Inject
-    lateinit var syncedFolderProvider: AutoUploadFolderProvider
 
     @Inject
     lateinit var thumbnailGenerator: ThumbnailGenerator
 
     private lateinit var viewModel: TrashbinFileActionsViewModel
 
-    private var _binding: FileActionsBottomSheetBinding? = null
-    val binding
-        get() = _binding!!
-
-    fun interface ResultListener {
-        fun onResult(@IdRes actionId: Int)
-    }
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    override fun onInitializeContent() {
         viewModel = ViewModelProvider(this, vmFactory)[TrashbinFileActionsViewModel::class.java]
-        _binding = FileActionsBottomSheetBinding.inflate(inflater, container, false)
 
         viewModel.uiState.observe(viewLifecycleOwner, this::handleState)
 
@@ -82,18 +39,10 @@ class TrashbinFileActionsBottomSheet :
         }
 
         viewModel.load(requireArguments())
-
-        val bottomSheetDialog = dialog as BottomSheetDialog
-        bottomSheetDialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        bottomSheetDialog.behavior.skipCollapsed = true
-
-        viewThemeUtils.platform.colorViewBackground(binding.bottomSheet, ColorRole.SURFACE)
-
-        return binding.root
     }
 
     private fun handleState(state: TrashbinFileActionsViewModel.UiState) {
-        toggleLoadingOrContent(state)
+        updateLoadingVisibility(state is TrashbinFileActionsViewModel.UiState.Loading)
         when (state) {
             is TrashbinFileActionsViewModel.UiState.LoadedForSingleFile -> {
                 loadFileThumbnail(state.titleFile)
@@ -107,14 +56,9 @@ class TrashbinFileActionsBottomSheet :
                 displayTitle(state.fileCount)
             }
 
-            TrashbinFileActionsViewModel.UiState.Loading -> {}
+            TrashbinFileActionsViewModel.UiState.Loading -> Unit
 
-            TrashbinFileActionsViewModel.UiState.Error -> {
-                activity?.let {
-                    SnackbarUtil.show(it, R.string.error_file_actions)
-                }
-                dismissAllowingStateLoss()
-            }
+            TrashbinFileActionsViewModel.UiState.Error -> showActionErrorAndDismiss()
         }
     }
 
@@ -128,47 +72,10 @@ class TrashbinFileActionsBottomSheet :
         }
     }
 
-    private fun setMultipleFilesThumbnail() {
-        context?.let {
-            val drawable = viewThemeUtils.platform.tintDrawable(it, R.drawable.file_multiple, ColorRole.PRIMARY)
-            binding.thumbnailLayout.thumbnail.setImageDrawable(drawable)
-        }
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
-    }
-
-    fun setResultListener(
-        fragmentManager: FragmentManager,
-        lifecycleOwner: LifecycleOwner,
-        listener: ResultListener
-    ): TrashbinFileActionsBottomSheet {
-        fragmentManager.setFragmentResultListener(REQUEST_KEY, lifecycleOwner) { _, result ->
-            @IdRes val actionId = result.getInt(RESULT_KEY_ACTION_ID, -1)
-            if (actionId != -1) {
-                listener.onResult(actionId)
-            }
-        }
-        return this
-    }
-
-    private fun toggleLoadingOrContent(state: TrashbinFileActionsViewModel.UiState) {
-        if (state is TrashbinFileActionsViewModel.UiState.Loading) {
-            binding.bottomSheetLoading.isVisible = true
-            binding.bottomSheetHeader.isVisible = false
-            viewThemeUtils.platform.colorCircularProgressBar(binding.bottomSheetLoading, ColorRole.PRIMARY)
-        } else {
-            binding.bottomSheetLoading.isVisible = false
-            binding.bottomSheetHeader.isVisible = true
-        }
-    }
-
     private fun displayActions(actions: List<TrashbinFileAction>) {
         if (binding.fileActionsList.isEmpty()) {
             actions.forEach { action ->
-                val view = inflateActionView(action)
+                val view = inflateActionItemView(action) { viewModel.onClick(action) }
                 binding.fileActionsList.addView(view)
             }
         }
@@ -184,37 +91,7 @@ class TrashbinFileActionsBottomSheet :
         binding.title.text = resources.getQuantityString(R.plurals.trashbin_list__footer__file, fileCount, fileCount)
     }
 
-    private fun inflateActionView(action: TrashbinFileAction): View {
-        val itemBinding = FileActionsBottomSheetItemBinding.inflate(layoutInflater, binding.fileActionsList, false)
-            .apply {
-                root.setOnClickListener {
-                    viewModel.onClick(action)
-                }
-                text.setText(action.title)
-                if (action.icon != null) {
-                    val drawable =
-                        viewThemeUtils.platform.tintDrawable(
-                            requireContext(),
-                            AppCompatResources.getDrawable(requireContext(), action.icon)!!
-                        )
-                    icon.setImageDrawable(drawable)
-                }
-            }
-        return itemBinding.root
-    }
-
-    private fun dispatchActionClick(id: Int?) {
-        if (id != null) {
-            setFragmentResult(REQUEST_KEY, bundleOf(RESULT_KEY_ACTION_ID to id))
-            parentFragmentManager.clearFragmentResultListener(REQUEST_KEY)
-            dismiss()
-        }
-    }
-
     companion object {
-        private const val REQUEST_KEY = "REQUEST_KEY_ACTION"
-        private const val RESULT_KEY_ACTION_ID = "RESULT_KEY_ACTION_ID"
-
         @JvmStatic
         fun newInstance(numberOfAllFiles: Int, files: Collection<TrashbinFile>): TrashbinFileActionsBottomSheet =
             TrashbinFileActionsBottomSheet().apply {

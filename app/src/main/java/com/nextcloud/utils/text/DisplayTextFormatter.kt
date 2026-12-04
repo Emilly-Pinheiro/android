@@ -8,6 +8,7 @@
 package com.nextcloud.utils.text
 
 import android.content.Context
+import android.content.res.Resources
 import android.text.format.DateUtils
 import com.nextcloud.client.account.User
 import com.nextcloud.utils.HumanReadableFormatter
@@ -20,6 +21,7 @@ import java.util.Date
 object DisplayTextFormatter {
 
     private const val DATE_TIME_SEPARATOR = ","
+    private const val SUMMARY_SEPARATOR = ", "
     private const val TIME_SEPARATOR = ':'
     private const val DATE_TIME_PARTS_SIZE = 2
     private const val ACCOUNT_HOST_SEPARATOR = '@'
@@ -65,6 +67,13 @@ object DisplayTextFormatter {
         val locale = context.resources.configuration.locales[0]
         return SimpleDateFormat(pattern.pattern, locale).format(Date(timestamp))
     }
+
+    @JvmStatic
+    fun formatFileFolderCount(resources: Resources, filesCount: Int, foldersCount: Int): String = listOfNotNull(
+        filesCount.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.file_list__footer__file, it, it) },
+        foldersCount.takeIf { it > 0 }
+            ?.let { resources.getQuantityString(R.plurals.file_list__footer__folder, it, it) }
+    ).joinToString(SUMMARY_SEPARATOR)
 
     private fun String.withoutTimeOfDay(): String {
         val parts = split(DATE_TIME_SEPARATOR)

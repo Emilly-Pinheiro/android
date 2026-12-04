@@ -15,12 +15,13 @@ import com.nextcloud.client.account.UserAccountManagerImpl
 import com.owncloud.android.MainApp
 import com.owncloud.android.lib.common.OwnCloudClientManagerFactory
 import com.owncloud.android.lib.common.operations.RemoteOperation
+import com.owncloud.android.lib.common.utils.Log_OC
 import org.apache.commons.httpclient.HttpStatus
 import org.apache.commons.httpclient.methods.GetMethod
 import java.io.IOException
 import java.io.InputStream
 
-class HttpStreamFetcher internal constructor(private val url: String) : DataFetcher<InputStream> {
+class HttpStreamFetcher internal constructor(private val url: String?) : DataFetcher<InputStream> {
 
     private var stream: InputStream? = null
     private var get: GetMethod? = null
@@ -31,7 +32,7 @@ class HttpStreamFetcher internal constructor(private val url: String) : DataFetc
             val client = OwnCloudClientManagerFactory.getDefaultSingleton()
                 .getClientFor(ownCloudAccount, MainApp.getAppContext())
 
-            if (client == null || url.isBlank()) {
+            if (client == null || url.isNullOrBlank()) {
                 callback.onLoadFailed(IllegalStateException("Invalid client or URL"))
                 return
             }
@@ -49,6 +50,7 @@ class HttpStreamFetcher internal constructor(private val url: String) : DataFetc
                 callback.onLoadFailed(IOException("Unexpected HTTP status $status"))
             }
         } catch (e: Exception) {
+            Log_OC.e(TAG, "exception HttpStreamFetcher.loadData: $e")
             callback.onLoadFailed(e)
         }
     }
@@ -62,7 +64,7 @@ class HttpStreamFetcher internal constructor(private val url: String) : DataFetc
         }
     }
 
-    fun getId(): String = url
+    fun getId(): String = url.orEmpty()
 
     override fun cancel() {
         try {
@@ -74,4 +76,8 @@ class HttpStreamFetcher internal constructor(private val url: String) : DataFetc
     override fun getDataClass(): Class<InputStream> = InputStream::class.java
 
     override fun getDataSource(): DataSource = DataSource.REMOTE
+
+    companion object {
+        private val TAG: String = HttpStreamFetcher::class.java.name
+    }
 }
