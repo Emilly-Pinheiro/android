@@ -15,13 +15,10 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
 import com.nextcloud.android.lib.resources.dashboard.DashboardButton
 import com.nextcloud.client.account.CurrentAccountProvider
-import com.nextcloud.utils.GlideHelper
 import com.owncloud.android.R
-import com.owncloud.android.lib.common.OwnCloudClientManagerFactory
 import com.owncloud.android.utils.BitmapUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +27,8 @@ import javax.inject.Inject
 
 class DashboardWidgetUpdater @Inject constructor(
     private val context: Context,
-    private val accountProvider: CurrentAccountProvider
+    private val accountProvider: CurrentAccountProvider,
+    private val iconLoader: DashboardWidgetIconLoader
 ) {
     private val scope = CoroutineScope(Dispatchers.IO)
 
@@ -153,10 +151,7 @@ class DashboardWidgetUpdater @Inject constructor(
     // endregion
 
     private fun loadIcon(iconUrl: String): Bitmap? {
-        val client = OwnCloudClientManagerFactory.getDefaultSingleton()
-            .getNextcloudClientFor(accountProvider.user.toOwnCloudAccount(), context)
-        val iconSize = context.resources.getDimensionPixelSize(R.dimen.dashboard_widget_icon_size)
-        val bitmap = GlideHelper.getDrawable(context, client, iconUrl, iconSize)?.toBitmap() ?: return null
+        val bitmap = iconLoader.loadBitmap(accountProvider.user, iconUrl) ?: return null
         return BitmapUtils.tintImage(bitmap, context.getColor(R.color.black))
     }
 }

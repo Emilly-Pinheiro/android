@@ -12,24 +12,22 @@ package com.owncloud.android.operations;
 
 import android.text.TextUtils;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
 import com.owncloud.android.datamodel.FileDataStorageManager;
 import com.owncloud.android.lib.common.OwnCloudClient;
-import com.owncloud.android.lib.common.operations.RemoteOperation;
-import com.owncloud.android.lib.common.operations.RemoteOperationResult;
 import com.owncloud.android.lib.common.utils.Log_OC;
 import com.owncloud.android.lib.resources.shares.GetShareRemoteOperation;
 import com.owncloud.android.lib.resources.shares.OCShare;
 import com.owncloud.android.lib.resources.shares.UpdateShareRemoteOperation;
-import com.owncloud.android.operations.common.SyncOperation;
-
 
 /**
  * Updates an existing private share for a given file.
  */
-public class UpdateShareInfoOperation extends SyncOperation {
+public class UpdateShareInfoOperation extends AbstractUpdateShareOperation {
 
     private OCShare share;
-    private long shareId;
     private long shareRemoteId;
     private long expirationDateInMillis;
     private String note;
@@ -49,7 +47,7 @@ public class UpdateShareInfoOperation extends SyncOperation {
      *              this will be triggered while creating new share
      */
     public UpdateShareInfoOperation(OCShare share, FileDataStorageManager storageManager) {
-        super(storageManager);
+        super(0L, storageManager);
 
         this.share = share;
         expirationDateInMillis = 0L;
@@ -64,40 +62,38 @@ public class UpdateShareInfoOperation extends SyncOperation {
      *                this will be triggered while modifying existing share
      */
     public UpdateShareInfoOperation(long shareId, long shareRemoteId, FileDataStorageManager storageManager) {
-        super(storageManager);
+        super(shareId, storageManager);
 
         this.shareRemoteId = shareRemoteId;
-        this.shareId = shareId;
         expirationDateInMillis = 0L;
         note = null;
     }
 
     @Override
-    protected RemoteOperationResult run(OwnCloudClient client) {
+    @Nullable
+    protected OCShare resolveShare(@NonNull OwnCloudClient client) {
+        OCShare resolvedShare = getShareId() > 0
+            ? getStorageManager().getShareById(getShareId())
+            : this.share;
 
-        OCShare share;
-        if (shareId > 0) {
-            share = getStorageManager().getShareById(shareId);
-        } else {
-            share = this.share;
-        }
-
-        if (share == null && shareRemoteId > 0) {
-            Log_OC.w(TAG,"share is null, trying to fetch");
+        if (resolvedShare == null && shareRemoteId > 0) {
+            Log_OC.w(TAG, "share is null, trying to fetch");
             final var shareRemoteOperation = new GetShareRemoteOperation(shareRemoteId);
             final var result = shareRemoteOperation.execute(client);
             if (result.isSuccess()) {
-                share = (OCShare) result.getData().get(0);
+                resolvedShare = (OCShare) result.getData().get(0);
             }
         }
 
-        if (share == null) {
-            Log_OC.e(TAG,"share is null, fetching operation is failed");
-            return new RemoteOperationResult<>(RemoteOperationResult.ResultCode.SHARE_NOT_FOUND);
+        if (resolvedShare == null) {
+            Log_OC.e(TAG, "share is null, fetching operation is failed");
         }
 
-        // Update remote share
-        UpdateShareRemoteOperation updateOp = new UpdateShareRemoteOperation(share.getRemoteId());
+        return resolvedShare;
+    }
+
+    @Override
+    protected void configureUpdate(@NonNull OCShare share, @NonNull UpdateShareRemoteOperation updateOp) {
         updateOp.setExpirationDate(expirationDateInMillis);
         updateOp.setHideFileDownload(hideFileDownload);
         if (!TextUtils.isEmpty(note)) {
@@ -109,25 +105,17 @@ public class UpdateShareInfoOperation extends SyncOperation {
         updateOp.setPassword(password);
         updateOp.setLabel(label);
         updateOp.setAttributes(attributes);
+    }
 
-        var result = updateOp.execute(client);
-
-        if (result.isSuccess()) {
-            final var getShareOp = new GetShareRemoteOperation(share.getRemoteId());
-            result = getShareOp.execute(client);
-
-            //only update the share in storage if shareId is available
-            //this will be triggered by editing existing share
-            if (result.isSuccess() && shareId > 0) {
-                OCShare ocShare = (OCShare) result.getData().get(0);
-                ocShare.setPasswordProtected(!TextUtils.isEmpty(password));
-                ocShare.setRemoteId(shareRemoteId);
-                ocShare.setId(shareId);
-                getStorageManager().saveShare(ocShare);
-            }
+    @Override
+    protected void persistUpdatedShare(@NonNull OCShare originalShare, @NonNull OCShare updatedShare) {
+        if (getShareId() <= 0) {
+            return;
         }
-
-        return result;
+        updatedShare.setPasswordProtected(!TextUtils.isEmpty(password));
+        updatedShare.setRemoteId(shareRemoteId);
+        updatedShare.setId(getShareId());
+        super.persistUpdatedShare(originalShare, updatedShare);
     }
 
     public void setExpirationDateInMillis(long expirationDateInMillis) {

@@ -14,7 +14,6 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -44,6 +43,8 @@ import com.owncloud.android.ui.activity.ExternalSiteWebView
 import com.owncloud.android.ui.activity.FileActivity
 import com.owncloud.android.ui.activity.RichDocumentsEditorWebView
 import com.owncloud.android.ui.adapter.RichDocumentsTemplateAdapter
+import com.owncloud.android.ui.dialog.extensions.positiveMaterialButton
+import com.owncloud.android.ui.dialog.extensions.themeButtons
 import com.owncloud.android.ui.dialog.IndeterminateProgressDialog.Companion.newInstance
 import com.owncloud.android.utils.FileStorageUtils
 import com.owncloud.android.utils.KeyboardUtils
@@ -93,21 +94,10 @@ class ChooseRichDocumentsTemplateDialogFragment :
 
     override fun onStart() {
         super.onStart()
-
-        val alertDialog = dialog as AlertDialog?
-
-        alertDialog?.let {
-            positiveButton = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE) as? MaterialButton
-            positiveButton?.let {
-                viewThemeUtils.material.colorMaterialButtonPrimaryTonal(it)
-                it.setOnClickListener(this)
-                it.isEnabled = false
-            }
-
-            val negativeButton = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE) as? MaterialButton
-            negativeButton?.let {
-                viewThemeUtils.material.colorMaterialButtonPrimaryBorderless(negativeButton)
-            }
+        dialog?.themeButtons(viewThemeUtils)
+        positiveButton = dialog?.positiveMaterialButton()?.apply {
+            setOnClickListener(this@ChooseRichDocumentsTemplateDialogFragment)
+            isEnabled = false
         }
 
         checkEnablingCreateButton()

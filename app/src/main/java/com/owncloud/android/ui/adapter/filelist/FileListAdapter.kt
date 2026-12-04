@@ -431,7 +431,7 @@ class FileListAdapter(
         displayedSortOrder = sortOrder
     }
 
-    fun setCheckedItem(files: Set<OCFile>?) = fileListDelegate.setCheckedItem(files)
+    override fun setCheckedItem(files: Set<OCFile>?) = fileListDelegate.setCheckedItem(files)
 
     fun setFiles(files: List<OCFile>) = differ.submit(files.toList())
 

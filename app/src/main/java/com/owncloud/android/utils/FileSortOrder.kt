@@ -15,7 +15,11 @@ import java.util.Collections
 /**
  * Sort order
  */
-open class FileSortOrder(@JvmField var name: String, var isAscending: Boolean) {
+open class FileSortOrder @JvmOverloads constructor(
+    @JvmField var name: String,
+    var isAscending: Boolean,
+    private val sortType: SortType = SortType.ALPHABET
+) {
 
     val sortMultiplier: Int
         get() = if (isAscending) 1 else -1
@@ -80,17 +84,8 @@ open class FileSortOrder(@JvmField var name: String, var isAscending: Boolean) {
          * @param files files to sort
          */
         @JvmStatic
-        fun sortCloudFilesByFavourite(files: MutableList<OCFile>): MutableList<OCFile> {
-            files.sortWith { o1: OCFile, o2: OCFile ->
-                when {
-                    o1.isFavorite && o2.isFavorite -> 0
-                    o1.isFavorite -> -1
-                    o2.isFavorite -> 1
-                    else -> 0
-                }
-            }
-            return files
-        }
+        fun sortCloudFilesByFavourite(files: MutableList<OCFile>): MutableList<OCFile> =
+            sortByPredicate(files, OCFile::isFavorite)
 
         /**
          * Sorts list by Folders.
@@ -98,16 +93,37 @@ open class FileSortOrder(@JvmField var name: String, var isAscending: Boolean) {
          * @param files files to sort
          */
         @JvmStatic
-        fun sortCloudFilesByFolderFirst(files: MutableList<OCFile>): MutableList<OCFile> {
-            files.sortWith { o1: OCFile, o2: OCFile ->
+        fun sortCloudFilesByFolderFirst(files: MutableList<OCFile>): MutableList<OCFile> =
+            sortByPredicate(files, OCFile::isFolder)
+
+        private fun <T> sortByPredicate(files: MutableList<T>, isPrioritized: (T) -> Boolean): MutableList<T> {
+            files.sortWith { o1, o2 ->
+                val p1 = isPrioritized(o1)
+                val p2 = isPrioritized(o2)
                 when {
-                    o1.isFolder && o2.isFolder -> 0
-                    o1.isFolder -> -1
-                    o2.isFolder -> 1
-                    else -> 0
+                    p1 == p2 -> 0
+                    p1 -> -1
+                    else -> 1
                 }
             }
             return files
+        }
+    }
+
+    protected open fun cloudFileComparator(): Comparator<OCFile>? = null
+
+    protected fun <T> compareFoldersFirst(
+        isFolder: (T) -> Boolean,
+        compareFolders: (T, T) -> Int,
+        compareFiles: (T, T) -> Int = compareFolders
+    ): Comparator<T> = Comparator { o1, o2 ->
+        val f1 = isFolder(o1)
+        val f2 = isFolder(o2)
+        when {
+            f1 && f2 -> sortMultiplier * compareFolders(o1, o2)
+            f1 -> -1
+            f2 -> 1
+            else -> sortMultiplier * compareFiles(o1, o2)
         }
     }
 
@@ -116,6 +132,8 @@ open class FileSortOrder(@JvmField var name: String, var isAscending: Boolean) {
         foldersBeforeFiles: Boolean,
         favoritesFirst: Boolean
     ): MutableList<OCFile> {
+        cloudFileComparator()?.let { files.sortWith(it) }
+
         if (foldersBeforeFiles && favoritesFirst) {
             return sortCloudFilesByFavourite(sortCloudFilesByFolderFirst(files))
         }
@@ -135,16 +153,5 @@ open class FileSortOrder(@JvmField var name: String, var isAscending: Boolean) {
 
     open fun sortTrashbinFiles(files: MutableList<TrashbinFile>): List<TrashbinFile> = files
 
-    open fun getType(): SortType = when (name) {
-        SORT_Z_TO_A_ID,
-        SORT_A_TO_Z_ID -> SortType.ALPHABET
-
-        SORT_SMALL_TO_BIG_ID,
-        SORT_BIG_TO_SMALL_ID -> SortType.SIZE
-
-        SORT_NEW_TO_OLD_ID,
-        SORT_OLD_TO_NEW_ID -> SortType.DATE
-
-        else -> SortType.ALPHABET
-    }
+    open fun getType(): SortType = sortType
 }

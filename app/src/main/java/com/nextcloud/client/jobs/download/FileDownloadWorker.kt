@@ -21,11 +21,10 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.nextcloud.client.account.User
 import com.nextcloud.client.account.UserAccountManager
-import com.nextcloud.utils.ForegroundServiceHelper
 import com.nextcloud.utils.extensions.getPercent
+import com.nextcloud.utils.extensions.trySetForeground
 import com.owncloud.android.R
 import com.owncloud.android.datamodel.FileDataStorageManager
-import com.owncloud.android.datamodel.ForegroundServiceType
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.files.services.IndexedForest
 import com.owncloud.android.lib.common.OwnCloudAccount
@@ -128,30 +127,12 @@ class FileDownloadWorker(
         }
     }
 
-    override suspend fun getForegroundInfo(): ForegroundInfo {
-        val notification = notificationManager.getNotification()
-        return ForegroundServiceHelper.createWorkerForegroundInfo(
-            notificationManager.getId(),
-            notification,
-            ForegroundServiceType.DataSync
-        )
-    }
+    override suspend fun getForegroundInfo(): ForegroundInfo =
+        notificationManager.getForegroundInfo(notificationManager.getNotification())
 
     private suspend fun trySetForeground(filename: String) {
-        try {
-            val foregroundInfo = createWorkerForegroundInfo(filename)
-            setForeground(foregroundInfo)
-        } catch (e: Exception) {
-            Log_OC.w(TAG, "⚠️ Could not set foreground service: ${e.message}")
-        }
+        trySetForeground(notificationManager.getForegroundInfo(notificationManager.getNotification(filename)), TAG)
     }
-
-    private fun createWorkerForegroundInfo(filename: String): ForegroundInfo =
-        ForegroundServiceHelper.createWorkerForegroundInfo(
-            notificationManager.getId(),
-            notificationManager.getNotification(filename),
-            ForegroundServiceType.DataSync
-        )
 
     private fun removePendingDownload(accountName: String?) {
         pendingDownloads.remove(accountName)
@@ -275,9 +256,7 @@ class FileDownloadWorker(
 
             downloadResult = currentDownload?.execute(downloadClient)
             if (downloadResult?.isSuccess == true && currentDownload?.downloadType === DownloadType.DOWNLOAD) {
-                getCurrentFile()?.let {
-                    FileDownloadHelper.instance().saveFile(it, currentDownload, currentUserFileStorageManager)
-                }
+                DownloadedFilePersister.resolveAndSave(currentDownload, currentUserFileStorageManager)
             }
         } catch (e: Exception) {
             Log_OC.e(TAG, "exception downloading file: ", e)
@@ -296,21 +275,6 @@ class FileDownloadWorker(
             currentUserFileStorageManager = FileDataStorageManager(currentUser.get(), context.contentResolver)
         }
         return currentDownloadUser.get().toOwnCloudAccount()
-    }
-
-    private fun getCurrentFile(): OCFile? {
-        var file: OCFile? = currentDownload?.file?.fileId?.let { currentUserFileStorageManager?.getFileById(it) }
-
-        if (file == null) {
-            file = currentUserFileStorageManager?.getFileByDecryptedRemotePath(currentDownload?.file?.remotePath)
-        }
-
-        if (file == null) {
-            Log_OC.e(this, "Could not save " + currentDownload?.file?.remotePath)
-            return null
-        }
-
-        return file
     }
 
     private fun cleanupDownloadProcess(result: RemoteOperationResult<*>?) {

@@ -7,12 +7,19 @@
 
 package com.nextcloud.utils.extensions
 
+import com.nextcloud.common.NextcloudClient
 import com.owncloud.android.MainApp
 import com.owncloud.android.R
 import com.owncloud.android.lib.common.operations.RemoteOperation
 import com.owncloud.android.lib.common.operations.RemoteOperationResult
 import com.owncloud.android.lib.common.operations.RemoteOperationResult.ResultCode
 import com.owncloud.android.utils.ErrorMessageAdapter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+suspend fun <T> RemoteOperation<T>.executeOrNull(client: NextcloudClient): T? = withContext(Dispatchers.IO) {
+    execute(client).takeIf { it.isSuccess }?.resultData
+}
 
 fun Pair<RemoteOperationResult<*>?, RemoteOperation<*>?>?.getErrorMessage(): String {
     val result = this?.first ?: return MainApp.string(R.string.unexpected_error_occurred)

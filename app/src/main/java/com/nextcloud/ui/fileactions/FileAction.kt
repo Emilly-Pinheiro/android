@@ -12,15 +12,16 @@ package com.nextcloud.ui.fileactions
 import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.StringRes
+import com.nextcloud.ui.actions.BottomSheetAction
 import com.owncloud.android.R
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.utils.MimeTypeUtil
 
 enum class FileAction(
-    @param:IdRes val id: Int,
+    @param:IdRes override val id: Int,
     @param:StringRes val title: Int,
     @param:DrawableRes val icon: Int? = null
-) {
+) : BottomSheetAction {
     // selection
     SELECT_ALL(R.id.action_select_all_action_menu, R.string.select_all, R.drawable.ic_select_all),
     SELECT_NONE(R.id.action_deselect_all_action_menu, R.string.deselect_all, R.drawable.ic_select_none),
@@ -70,6 +71,12 @@ enum class FileAction(
 
     // Add to Album operation for image and video files
     ADD_TO_ALBUM(R.id.action_add_to_album, R.string.add_to_album, R.drawable.ic_album);
+
+    override val titleRes: Int
+        get() = title
+
+    override val iconRes: Int?
+        get() = icon
 
     constructor(id: Int, title: Int) : this(id, title, null)
 

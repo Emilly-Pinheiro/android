@@ -8,7 +8,6 @@
 package com.nextcloud.client.assistant
 
 import android.app.Activity
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -47,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -75,6 +72,7 @@ import com.nextcloud.ui.composeActivity.ComposeViewModel
 import com.nextcloud.ui.composeComponents.alertDialog.SimpleAlertDialog
 import com.nextcloud.ui.composeComponents.alertDialog.TaskSelectionAlertDialog
 import com.nextcloud.ui.composeComponents.bottomSheet.MoreActionsBottomSheet
+import com.nextcloud.ui.composeComponents.state.EmptyStateContent
 import com.nextcloud.utils.extensions.getChat
 import com.owncloud.android.R
 import com.owncloud.android.lib.resources.assistant.v2.model.Task
@@ -260,11 +258,11 @@ fun AssistantScreen(
                     when (screenState) {
                         is AssistantScreenState.EmptyContent -> {
                             val state = (screenState as AssistantScreenState.EmptyContent)
-                            EmptyContent(
-                                paddingValues,
-                                iconId = state.iconId,
-                                descriptionId = state.descriptionId,
-                                titleId = state.titleId
+                            EmptyStateContent(
+                                modifier = Modifier.padding(paddingValues),
+                                iconRes = state.iconId,
+                                titleRes = state.titleId,
+                                descriptionRes = state.descriptionId
                             )
                         }
 
@@ -301,11 +299,10 @@ fun AssistantScreen(
                             }
                         }
 
-                        else -> EmptyContent(
-                            paddingValues,
-                            iconId = R.drawable.spinner_inner,
-                            titleId = null,
-                            descriptionId = R.string.common_loading
+                        else -> EmptyStateContent(
+                            modifier = Modifier.padding(paddingValues),
+                            iconRes = R.drawable.spinner_inner,
+                            descriptionRes = R.string.common_loading
                         )
                     }
 
@@ -478,47 +475,6 @@ private fun TaskContent(
                 }
             )
             Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-private fun EmptyContent(paddingValues: PaddingValues, iconId: Int?, descriptionId: Int?, titleId: Int?) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(paddingValues)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        iconId?.let {
-            Image(
-                painter = painterResource(id = iconId),
-                modifier = Modifier.size(32.dp),
-                colorFilter = ColorFilter.tint(color = colorResource(R.color.text_color)),
-                contentDescription = null
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        titleId?.let {
-            Text(
-                text = stringResource(titleId),
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-                color = colorResource(R.color.text_color)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        descriptionId?.let {
-            Text(
-                text = stringResource(descriptionId),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = colorResource(R.color.text_color)
-            )
         }
     }
 }

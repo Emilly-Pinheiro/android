@@ -29,6 +29,8 @@ import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.datamodel.AutoUploadFolderProvider
 import com.owncloud.android.ui.adapter.localFileList.LocalFileThumbnailBinder
 import com.owncloud.android.ui.dialog.conflict.model.ConflictDialogType
+import com.owncloud.android.ui.dialog.extensions.positiveMaterialButton
+import com.owncloud.android.ui.dialog.extensions.themeButtons
 import com.owncloud.android.utils.MimeTypeUtil
 import com.owncloud.android.utils.theme.ViewThemeUtils
 import java.io.File
@@ -94,15 +96,10 @@ class ConflictsResolveDialog :
             return
         }
 
-        positiveButton = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE) as MaterialButton
-        val negativeButton = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE) as MaterialButton
-
-        positiveButton?.let {
-            viewThemeUtils.material.colorMaterialButtonPrimaryTonal(it)
+        alertDialog.themeButtons(viewThemeUtils)
+        positiveButton = alertDialog.positiveMaterialButton()?.apply {
+            isEnabled = false
         }
-
-        viewThemeUtils.material.colorMaterialButtonPrimaryBorderless(negativeButton)
-        positiveButton?.isEnabled = false
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -14,8 +14,6 @@ import com.owncloud.android.datamodel.FileDataStorageManager
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.lib.common.OwnCloudClient
 import com.owncloud.android.operations.DownloadFileOperation
-import com.owncloud.android.utils.MimeTypeUtil
-import java.io.File
 
 /**
  * This runnable object encapsulates file download logic. It has been extracted to wrap
@@ -68,27 +66,6 @@ class DownloadTask(
 
     private fun saveDownloadedFile(op: DownloadFileOperation, storageManager: FileDataStorageManager): OCFile {
         val file = storageManager.getFileById(op.file.fileId) as OCFile
-
-        file.apply {
-            val syncDate = System.currentTimeMillis()
-            lastSyncDateForProperties = syncDate
-            lastSyncDateForData = syncDate
-            isUpdateThumbnailNeeded = true
-            modificationTimestamp = op.getModificationTimestamp()
-            modificationTimestampAtLastSyncForData = op.getModificationTimestamp()
-            etag = op.etag
-            mimeType = op.mimeType
-            storagePath = op.savePath
-            fileLength = File(op.savePath).length()
-            remoteId = op.file.remoteId
-        }
-
-        storageManager.saveFile(file)
-
-        if (MimeTypeUtil.isMedia(op.mimeType)) {
-            FileDataStorageManager.triggerMediaScan(file.storagePath)
-        }
-
-        return file
+        return DownloadedFilePersister.save(file, op, storageManager, clearConflict = false)
     }
 }

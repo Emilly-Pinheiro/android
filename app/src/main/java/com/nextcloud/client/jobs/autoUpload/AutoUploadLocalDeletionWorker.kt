@@ -146,16 +146,13 @@ class AutoUploadLocalDeletionWorker(
     }
 
     private fun createNotification(title: String, content: String? = null): Notification =
-        notificationManager.notificationBuilder
-            .setContentTitle(title)
-            .setContentText(content)
-            .setSmallIcon(R.drawable.ic_delete)
-            .setSound(null)
-            .setVibrate(null)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setChannelId(NotificationUtils.NOTIFICATION_CHANNEL_BACKGROUND_OPERATIONS)
-            .build()
+        notificationManager.createSilentNotification(
+            title = title,
+            iconId = R.drawable.ic_delete,
+            content = content,
+            ongoing = false,
+            channelId = NotificationUtils.NOTIFICATION_CHANNEL_BACKGROUND_OPERATIONS
+        )
 
-    private fun showNotification(notification: Notification) = notificationManager.showNotification()
+    private fun showNotification(notification: Notification) = notificationManager.showNotification(notification)
 }

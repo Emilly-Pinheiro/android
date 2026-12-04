@@ -24,7 +24,7 @@ import com.nextcloud.android.common.ui.theme.utils.ColorRole
 import com.nextcloud.client.account.UserAccountManager
 import com.nextcloud.client.core.AsyncRunner
 import com.nextcloud.client.di.Injectable
-import com.nextcloud.ui.dialog.account.statusMessage.task.SetStatusTask
+import com.nextcloud.ui.dialog.account.statusMessage.task.StatusOperationTask
 import com.nextcloud.utils.SnackbarUtil
 import com.nextcloud.utils.extensions.setVisibleIf
 import com.owncloud.android.R
@@ -90,7 +90,7 @@ class SetOnlineStatusBottomSheet(val currentStatus: Status?) :
 
     private fun setStatus(statusType: StatusType) {
         asyncRunner.postQuickTask(
-            SetStatusTask(
+            StatusOperationTask.setStatus(
                 statusType,
                 accountManager.currentOwnCloudAccount?.savedAccount,
                 context

@@ -27,6 +27,8 @@ import com.owncloud.android.databinding.PasswordDialogBinding
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.lib.resources.shares.OCShare
 import com.owncloud.android.ui.activity.FileActivity
+import com.owncloud.android.ui.dialog.extensions.positiveMaterialButton
+import com.owncloud.android.ui.dialog.extensions.themeButtons
 import com.owncloud.android.utils.KeyboardUtils
 import com.owncloud.android.utils.theme.ViewThemeUtils
 import javax.inject.Inject
@@ -57,42 +59,32 @@ class SharePasswordDialogFragment :
     override fun onStart() {
         super.onStart()
 
-        val alertDialog = dialog as AlertDialog?
+        val alertDialog = dialog as AlertDialog? ?: return
 
-        if (alertDialog != null) {
-            val positiveButton = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE) as MaterialButton?
-            if (positiveButton != null) {
-                viewThemeUtils?.material?.colorMaterialButtonPrimaryTonal(positiveButton)
-                positiveButton.setOnClickListener {
-                    val sharePassword = binding?.sharePassword?.text
+        alertDialog.themeButtons(viewThemeUtils, themeNeutral = false)
+        alertDialog.positiveMaterialButton()?.setOnClickListener {
+            val sharePassword = binding?.sharePassword?.text
 
-                    if (sharePassword != null) {
-                        val password = sharePassword.toString()
-                        if (!askForPassword && password.isBlank()) {
-                            SnackbarUtil.show(binding?.root, R.string.share_link_empty_password)
-                            return@setOnClickListener
-                        }
-                        if (share == null) {
-                            setPassword(createShare, file, password)
-                        } else {
-                            setPassword(share!!, password)
-                        }
-                    }
-
-                    alertDialog.dismiss()
+            if (sharePassword != null) {
+                val password = sharePassword.toString()
+                if (!askForPassword && password.isBlank()) {
+                    SnackbarUtil.show(binding?.root, R.string.share_link_empty_password)
+                    return@setOnClickListener
+                }
+                if (share == null) {
+                    setPassword(createShare, file, password)
+                } else {
+                    setPassword(share!!, password)
                 }
             }
 
-            val negativeButton = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE) as MaterialButton?
-            if (negativeButton != null) {
-                viewThemeUtils?.material?.colorMaterialButtonPrimaryBorderless(negativeButton)
-            }
+            alertDialog.dismiss()
+        }
 
-            val neutralButton = alertDialog.getButton(AlertDialog.BUTTON_NEUTRAL) as MaterialButton?
-            if (neutralButton != null) {
-                val warningColorId = ContextCompat.getColor(requireContext(), R.color.highlight_textColor_Warning)
-                viewThemeUtils?.platform?.colorTextButtons(warningColorId, neutralButton)
-            }
+        val neutralButton = alertDialog.getButton(AlertDialog.BUTTON_NEUTRAL) as MaterialButton?
+        if (neutralButton != null) {
+            val warningColorId = ContextCompat.getColor(requireContext(), R.color.highlight_textColor_Warning)
+            viewThemeUtils?.platform?.colorTextButtons(warningColorId, neutralButton)
         }
     }
 

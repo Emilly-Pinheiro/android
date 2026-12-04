@@ -7,9 +7,10 @@
 
 package com.nextcloud.ui.albumItemActions
 
+import com.nextcloud.ui.actions.BottomSheetAction
 import com.owncloud.android.R
 
-enum class AlbumItemAction(val id: Int, val titleId: Int, val iconId: Int) {
+enum class AlbumItemAction(override val id: Int, val titleId: Int, val iconId: Int) : BottomSheetAction {
     UPLOAD_FROM_CAMERA_ROLL(
         R.id.action_upload_from_camera_roll,
         R.string.upload_direct_camera_upload,
@@ -20,6 +21,12 @@ enum class AlbumItemAction(val id: Int, val titleId: Int, val iconId: Int) {
         R.string.album_upload_from_account,
         R.drawable.file_image
     );
+
+    override val titleRes: Int
+        get() = titleId
+
+    override val iconRes: Int
+        get() = iconId
 
     companion object {
         @JvmField

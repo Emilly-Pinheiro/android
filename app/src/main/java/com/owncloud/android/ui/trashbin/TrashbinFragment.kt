@@ -9,21 +9,19 @@
  */
 package com.owncloud.android.ui.trashbin
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.view.ActionMode
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AbsListView
 import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.annotation.IdRes
 import androidx.annotation.VisibleForTesting
-import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
@@ -39,7 +37,6 @@ import com.nextcloud.client.di.Injectable
 import com.nextcloud.client.network.ClientFactory
 import com.nextcloud.client.network.ConnectivityService
 import com.nextcloud.client.preferences.AppPreferences
-import com.nextcloud.client.systembars.SystemBarBackgroundCallbacks
 import com.nextcloud.client.utils.Throttle
 import com.nextcloud.ui.sort.SortOrderUi
 import com.nextcloud.ui.trashbinFileActions.TrashbinFileActionsBottomSheet
@@ -49,8 +46,10 @@ import com.owncloud.android.R
 import com.owncloud.android.databinding.FragmentTrashbinBinding
 import com.owncloud.android.datamodel.AutoUploadFolderProvider
 import com.owncloud.android.lib.resources.trashbin.model.TrashbinFile
+import com.owncloud.android.ui.adapter.SelectableListAdapter
 import com.owncloud.android.ui.adapter.TrashbinListAdapter
 import com.owncloud.android.ui.dialog.SortingOrderDialogFragment.OnSortingOrderListener
+import com.owncloud.android.ui.fragment.SelectionMultiChoiceModeListener
 import com.owncloud.android.ui.interfaces.TrashbinActivityInterface
 import com.owncloud.android.ui.navigation.NavigatorActivity
 import com.owncloud.android.ui.navigation.listener.NavigatorOnBackPressListener
@@ -496,132 +495,20 @@ class TrashbinFragment :
     internal class MultiChoiceModeListener(
         val activity: NavigatorActivity?,
         val adapter: TrashbinListAdapter?,
-        val viewThemeUtils: ViewThemeUtils,
+        override val viewThemeUtils: ViewThemeUtils,
         val openActionsMenu: (Int, Set<TrashbinFile>) -> Unit
-    ) : AbsListView.MultiChoiceModeListener,
-        DrawerLayout.DrawerListener {
+    ) : SelectionMultiChoiceModeListener<TrashbinFile>() {
 
-        var activeActionMode: ActionMode? = null
-        private var mIsActionModeNew = false
+        override fun getHostActivity(): Activity? = activity
 
-        private var actionModeClosedByDrawer = false
-        private val selectionWhenActionModeClosedByDrawer: MutableSet<TrashbinFile> = HashSet()
+        override fun getSelectableAdapter(): SelectableListAdapter<TrashbinFile>? = adapter
 
-        override fun onItemCheckedStateChanged(mode: ActionMode, position: Int, id: Long, checked: Boolean) = Unit
-        override fun onDrawerSlide(drawerView: View, slideOffset: Float) = Unit
-        override fun onDrawerOpened(drawerView: View) = Unit
-
-        override fun onDrawerClosed(drawerView: View) {
-            if (actionModeClosedByDrawer && selectionWhenActionModeClosedByDrawer.isNotEmpty()) {
-                activity?.startActionMode(this)
-
-                adapter?.setCheckedItem(selectionWhenActionModeClosedByDrawer)
-
-                activeActionMode?.invalidate()
-
-                selectionWhenActionModeClosedByDrawer.clear()
-            }
-        }
-
-        override fun onDrawerStateChanged(newState: Int) {
-            if (DrawerLayout.STATE_DRAGGING == newState && activeActionMode != null) {
-                adapter?.let {
-                    selectionWhenActionModeClosedByDrawer.addAll(
-                        it.checkedItems
-                    )
-                }
-
-                activeActionMode?.finish()
-                actionModeClosedByDrawer = true
-            }
-        }
-
-        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-            activeActionMode = mode
-            // Determine if actionMode is "new" or not (already affected by item-selection)
-            mIsActionModeNew = true
-
-            // fake menu to be able to use bottom sheet instead
-            val inflater: MenuInflater? = activity?.menuInflater
-            inflater?.inflate(R.menu.custom_menu_placeholder, menu)
-            val item = menu.findItem(R.id.custom_menu_placeholder_item)
-            item.icon?.let {
-                item.setIcon(
-                    activity?.let { it1 ->
-                        viewThemeUtils.platform.colorDrawable(
-                            it,
-                            ContextCompat.getColor(it1, R.color.white)
-                        )
-                    }
-                )
-            }
-
-            mode.invalidate()
-
-            if (activity != null) {
-                val statusBarColor = ContextCompat.getColor(activity, R.color.action_mode_background)
-                viewThemeUtils.platform.colorStatusBar(activity, statusBarColor)
-                SystemBarBackgroundCallbacks.colorStatusBar(activity, statusBarColor)
-            }
-
-            adapter?.setMultiSelect(true)
-            return true
-        }
-
-        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
-            val checkedFiles: Set<TrashbinFile> = adapter?.checkedItems ?: emptySet()
-            val checkedCount = checkedFiles.size
-            val title: String? =
-                activity?.getResources()?.getQuantityString(R.plurals.items_selected_count, checkedCount, checkedCount)
-            mode.title = title
-
-            // Determine if we need to finish the action mode because there are no items selected
-            if (checkedCount == 0 && !mIsActionModeNew) {
-                exitSelectionMode()
-            }
-
-            return true
-        }
-
-        fun exitSelectionMode() {
-            activeActionMode?.run {
-                finish()
-            }
+        override fun onOpenActionsMenu(totalCount: Int, checkedItems: Set<TrashbinFile>) {
+            openActionsMenu(totalCount, checkedItems)
         }
 
         fun updateActionModeFile(file: TrashbinFile) {
-            mIsActionModeNew = false
-            activeActionMode?.let {
-                it.invalidate()
-                adapter?.notifyItemChanged(file)
-            }
-        }
-
-        fun invalidateActionMode() {
-            activeActionMode?.invalidate()
-        }
-
-        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
-            adapter?.let {
-                val checkedFiles: Set<TrashbinFile> = it.checkedItems
-                if (item.itemId == R.id.custom_menu_placeholder_item) {
-                    openActionsMenu(it.filesCount, checkedFiles)
-                }
-                return true
-            }
-            return false
-        }
-
-        override fun onDestroyActionMode(mode: ActionMode) {
-            activeActionMode = null
-
-            if (activity != null) {
-                viewThemeUtils.platform.resetStatusBar(activity)
-                SystemBarBackgroundCallbacks.apply(activity, viewThemeUtils)
-            }
-
-            adapter?.setMultiSelect(false)
-            adapter?.clearCheckedItems()
+            updateSelectionForItem(file)
         }
     }
 }

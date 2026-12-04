@@ -14,6 +14,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.recyclerview.widget.RecyclerView
 import com.nextcloud.client.preferences.AppPreferences
 import com.nextcloud.utils.FileHelper
+import com.nextcloud.utils.text.DisplayTextFormatter
 import com.owncloud.android.R
 import com.owncloud.android.lib.common.utils.Log_OC
 import com.owncloud.android.ui.adapter.FilterableListAdapter
@@ -350,20 +351,11 @@ class LocalFileListAdapter(
     }
 
     private val footerText: String
-        get() = generateFooterText(visibleFilesCount, visibleFoldersCount)
-
-    private fun generateFooterText(filesCount: Int, foldersCount: Int): String {
-        val resources = activity.resources
-        val fileText = resources.getQuantityString(R.plurals.file_list__footer__file, filesCount, filesCount)
-        val folderText = resources.getQuantityString(R.plurals.file_list__footer__folder, foldersCount, foldersCount)
-
-        return when {
-            filesCount + foldersCount <= 0 -> ""
-            foldersCount <= 0 -> fileText
-            filesCount <= 0 -> folderText
-            else -> "$fileText, $folderText"
-        }
-    }
+        get() = DisplayTextFormatter.formatFileFolderCount(
+            activity.resources,
+            visibleFilesCount,
+            visibleFoldersCount
+        )
 
     @SuppressLint("NotifyDataSetChanged")
     @VisibleForTesting

@@ -360,7 +360,7 @@ class GalleryAdapter(
         notifyDataSetChanged()
     }
 
-    fun setCheckedItem(files: Set<OCFile>?) {
+    override fun setCheckedItem(files: Set<OCFile>?) {
         fileListDelegate.setCheckedItem(files)
     }
 

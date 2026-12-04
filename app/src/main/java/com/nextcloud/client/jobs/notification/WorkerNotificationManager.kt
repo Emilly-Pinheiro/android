@@ -23,9 +23,9 @@ import com.owncloud.android.utils.theme.ViewThemeUtils
 open class WorkerNotificationManager(
     private val id: Int,
     private val context: Context,
-    viewThemeUtils: ViewThemeUtils?,
+    private val viewThemeUtils: ViewThemeUtils?,
     private val tickerId: Int,
-    channelId: String
+    private val channelId: String
 ) {
     var currentOperationTitle: String? = null
 
@@ -95,14 +95,22 @@ open class WorkerNotificationManager(
             ForegroundServiceType.DataSync
         )
 
-    fun createSilentNotification(title: String, iconId: Int): Notification = notificationBuilder
-        .setContentTitle(title)
-        .setSmallIcon(iconId)
-        .setOngoing(true)
-        .setSound(null)
-        .setVibrate(null)
-        .setOnlyAlertOnce(true)
-        .setPriority(NotificationCompat.PRIORITY_LOW)
-        .setSilent(true)
-        .build()
+    fun createSilentNotification(
+        title: String,
+        iconId: Int,
+        content: String? = null,
+        ongoing: Boolean = true,
+        channelId: String = this.channelId
+    ): Notification = NotificationCompat.Builder(context, channelId).apply {
+        setContentTitle(title)
+        content?.let { setContentText(it) }
+        setSmallIcon(iconId)
+        setOngoing(ongoing)
+        setSound(null)
+        setVibrate(null)
+        setOnlyAlertOnce(true)
+        priority = NotificationCompat.PRIORITY_LOW
+        setSilent(true)
+        viewThemeUtils?.androidx?.themeNotificationCompatBuilder(context, this)
+    }.build()
 }

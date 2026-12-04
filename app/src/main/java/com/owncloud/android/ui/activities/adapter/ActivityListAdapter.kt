@@ -132,7 +132,7 @@ open class ActivityListAdapter(
     // endregion
 
     // region Private Methods
-    private fun appendGroupedByHeader(items: List<Any>, timestampOf: (Any) -> Long?) {
+    protected fun appendGroupedByHeader(items: List<Any>, timestampOf: (Any) -> Long?) {
         var currentHeader: String? = null
         for (item in items) {
             val header = getHeaderDateString(context, timestampOf(item) ?: continue).toString()

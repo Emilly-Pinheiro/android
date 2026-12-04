@@ -11,22 +11,18 @@ package com.owncloud.android.operations;
 
 import android.text.TextUtils;
 
+import androidx.annotation.NonNull;
+
 import com.owncloud.android.datamodel.FileDataStorageManager;
-import com.owncloud.android.lib.common.OwnCloudClient;
-import com.owncloud.android.lib.common.operations.RemoteOperation;
-import com.owncloud.android.lib.common.operations.RemoteOperationResult;
 import com.owncloud.android.lib.resources.files.FileUtils;
-import com.owncloud.android.lib.resources.shares.GetShareRemoteOperation;
 import com.owncloud.android.lib.resources.shares.OCShare;
 import com.owncloud.android.lib.resources.shares.UpdateShareRemoteOperation;
-import com.owncloud.android.operations.common.SyncOperation;
 
 /**
  * Updates an existing private share for a given file.
  */
-public class UpdateSharePermissionsOperation extends SyncOperation {
+public class UpdateSharePermissionsOperation extends AbstractUpdateShareOperation {
 
-    private final long shareId;
     private int permissions;
     private long expirationDateInMillis;
     private String password;
@@ -38,53 +34,27 @@ public class UpdateSharePermissionsOperation extends SyncOperation {
      * @param shareId Private {@link OCShare} to update. Mandatory argument
      */
     public UpdateSharePermissionsOperation(long shareId, FileDataStorageManager storageManager) {
-        super(storageManager);
+        super(shareId, storageManager);
 
-        this.shareId = shareId;
         permissions = -1;
         expirationDateInMillis = 0L;
         password = null;
     }
 
     @Override
-    protected RemoteOperationResult run(OwnCloudClient client) {
-
-        OCShare share = getStorageManager().getShareById(shareId); // ShareType.USER | ShareType.GROUP | ShareType.FEDERATED_GROUP
-
-        if (share == null) {
-            // TODO try to get remote share before failing?
-            return new RemoteOperationResult(RemoteOperationResult.ResultCode.SHARE_NOT_FOUND);
-        }
-
+    protected void configureUpdate(@NonNull OCShare share, @NonNull UpdateShareRemoteOperation updateOp) {
         path = share.getPath();
-
-        // Update remote share with password
-        UpdateShareRemoteOperation updateOp = new UpdateShareRemoteOperation(share.getRemoteId());
         updateOp.setPassword(password);
         updateOp.setPermissions(permissions);
         updateOp.setExpirationDate(expirationDateInMillis);
-        RemoteOperationResult result = updateOp.execute(client);
-
-        if (result.isSuccess()) {
-            RemoteOperation getShareOp = new GetShareRemoteOperation(share.getRemoteId());
-            result = getShareOp.execute(client);
-            if (result.isSuccess()) {
-                share = (OCShare) result.getData().get(0);
-                // TODO check permissions are being saved
-                updateData(share);
-            }
-        }
-
-        return result;
     }
 
-    private void updateData(OCShare share) {
-        // Update DB with the response
-        share.setPath(path);   // TODO - check if may be moved to UpdateRemoteShareOperation
-        share.setFolder(path.endsWith(FileUtils.PATH_SEPARATOR));
-
-        share.setPasswordProtected(!TextUtils.isEmpty(password));
-        getStorageManager().saveShare(share);
+    @Override
+    protected void persistUpdatedShare(@NonNull OCShare originalShare, @NonNull OCShare updatedShare) {
+        updatedShare.setPath(path);
+        updatedShare.setFolder(path.endsWith(FileUtils.PATH_SEPARATOR));
+        updatedShare.setPasswordProtected(!TextUtils.isEmpty(password));
+        super.persistUpdatedShare(originalShare, updatedShare);
     }
 
     public String getPassword() {

@@ -14,15 +14,12 @@ import android.graphics.Bitmap
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
-import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
 import com.nextcloud.android.lib.resources.dashboard.DashboardGetWidgetItemsRemoteOperation
 import com.nextcloud.android.lib.resources.dashboard.DashboardWidgetItem
 import com.nextcloud.client.account.UserAccountManager
 import com.nextcloud.client.network.ClientFactory
-import com.nextcloud.utils.GlideHelper
 import com.owncloud.android.R
-import com.owncloud.android.lib.common.OwnCloudClientManagerFactory
 import com.owncloud.android.lib.common.utils.Log_OC
 import com.owncloud.android.utils.BitmapUtils
 import dagger.android.AndroidInjection
@@ -38,6 +35,9 @@ class DashboardWidgetService : RemoteViewsService() {
     @Inject
     lateinit var widgetRepository: WidgetRepository
 
+    @Inject
+    lateinit var iconLoader: DashboardWidgetIconLoader
+
     override fun onCreate() {
         super.onCreate()
         AndroidInjection.inject(this)
@@ -48,7 +48,8 @@ class DashboardWidgetService : RemoteViewsService() {
         userAccountManager,
         clientFactory,
         intent,
-        widgetRepository
+        widgetRepository,
+        iconLoader
     )
 }
 
@@ -57,7 +58,8 @@ class StackRemoteViewsFactory(
     val userAccountManager: UserAccountManager,
     val clientFactory: ClientFactory,
     val intent: Intent,
-    private val widgetRepository: WidgetRepository
+    private val widgetRepository: WidgetRepository,
+    private val iconLoader: DashboardWidgetIconLoader
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private lateinit var widgetConfiguration: WidgetConfiguration
@@ -149,10 +151,8 @@ class StackRemoteViewsFactory(
     }
 
     private fun loadIcon(widgetItem: DashboardWidgetItem, remoteViews: RemoteViews) {
-        val client = OwnCloudClientManagerFactory.getDefaultSingleton()
-            .getNextcloudClientFor(userAccountManager.user.toOwnCloudAccount(), context)
-        val iconSize = context.resources.getDimensionPixelSize(R.dimen.dashboard_widget_icon_size)
-        val bitmap = GlideHelper.getDrawable(context, client, widgetItem.iconUrl, iconSize)?.toBitmap() ?: return
+        val user = widgetConfiguration.user.orElse(userAccountManager.user)
+        val bitmap = iconLoader.loadBitmap(user, widgetItem.iconUrl) ?: return
         remoteViews.setRemoteImageView(bitmap)
     }
 

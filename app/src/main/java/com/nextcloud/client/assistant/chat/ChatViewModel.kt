@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.client.assistant.model.GenerationCheckResult
 import com.nextcloud.client.assistant.repository.remote.AssistantRemoteRepository
+import com.nextcloud.client.utils.CoroutinePoller
 import com.nextcloud.utils.AppConstants.MILLIS_PER_SECOND
 import com.nextcloud.utils.date.DateFormatPattern
 import com.nextcloud.utils.date.DateFormatter
@@ -18,12 +19,9 @@ import com.nextcloud.utils.extensions.isHuman
 import com.owncloud.android.lib.resources.assistant.chat.model.ChatMessage
 import com.owncloud.android.lib.resources.assistant.chat.model.ChatMessageRequest
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class ChatViewModel(private val remoteRepository: AssistantRemoteRepository) : ViewModel() {
@@ -43,7 +41,7 @@ class ChatViewModel(private val remoteRepository: AssistantRemoteRepository) : V
 
     private var currentMessages: List<ChatMessage> = emptyList()
     private var currentChatTaskId: String? = null
-    private var pollingJob: Job? = null
+    private val poller = CoroutinePoller(viewModelScope, POLLING_INTERVAL_MS)
 
     fun selectConversation(sessionId: Long) {
         _sessionId.update { sessionId }
@@ -83,17 +81,13 @@ class ChatViewModel(private val remoteRepository: AssistantRemoteRepository) : V
         stopPolling()
         _uiState.update { ChatUIState.Thinking(currentMessages) }
 
-        pollingJob = viewModelScope.launch(Dispatchers.IO) {
-            while (isActive) {
-                delay(POLLING_INTERVAL_MS)
-                fetchNewChatMessage(sessionId)
-            }
+        poller.start {
+            fetchNewChatMessage(sessionId)
         }
     }
 
     fun stopPolling() {
-        pollingJob?.cancel()
-        pollingJob = null
+        poller.stop()
     }
 
     private suspend fun fetchAllMessages(sessionId: Long) {

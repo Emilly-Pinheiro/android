@@ -8,11 +8,9 @@ package com.nextcloud.ui.tags
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nextcloud.client.account.CurrentAccountProvider
-import com.nextcloud.client.network.ClientFactory
+import com.nextcloud.repository.ClientRepository
 import com.nextcloud.ui.tags.model.TagUiState
 import com.owncloud.android.R
-import com.owncloud.android.lib.common.utils.Log_OC
 import com.owncloud.android.lib.resources.tags.CreateTagRemoteOperation
 import com.owncloud.android.lib.resources.tags.DeleteTagRemoteOperation
 import com.owncloud.android.lib.resources.tags.GetTagsRemoteOperation
@@ -26,8 +24,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 class TagManagementViewModel @Inject constructor(
-    private val clientFactory: ClientFactory,
-    private val currentAccountProvider: CurrentAccountProvider
+    private val clientRepository: ClientRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<TagUiState>(TagUiState.Loading)
@@ -40,26 +37,26 @@ class TagManagementViewModel @Inject constructor(
         val assignedTagNames = currentTags.map { it.name }.toSet()
 
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val client = clientFactory.create(currentAccountProvider.user)
-                val result = GetTagsRemoteOperation().execute(client)
+            val client = clientRepository.getOwncloudClient()
+            if (client == null) {
+                _uiState.update { TagUiState.Error(R.string.failed_to_load_tags) }
+                return@launch
+            }
 
-                if (result.isSuccess) {
-                    val assignedIds = result.resultData
-                        .filter { it.name in assignedTagNames }
-                        .map { it.id }
-                        .toSet()
+            val result = GetTagsRemoteOperation().execute(client)
+            if (result.isSuccess) {
+                val assignedIds = result.resultData
+                    .filter { it.name in assignedTagNames }
+                    .map { it.id }
+                    .toSet()
 
-                    _uiState.update {
-                        TagUiState.Loaded(
-                            allTags = result.resultData,
-                            assignedTagIds = assignedIds
-                        )
-                    }
-                } else {
-                    _uiState.update { TagUiState.Error(R.string.failed_to_load_tags) }
+                _uiState.update {
+                    TagUiState.Loaded(
+                        allTags = result.resultData,
+                        assignedTagIds = assignedIds
+                    )
                 }
-            } catch (e: ClientFactory.CreationException) {
+            } else {
                 _uiState.update { TagUiState.Error(R.string.failed_to_load_tags) }
             }
         }
@@ -67,81 +64,69 @@ class TagManagementViewModel @Inject constructor(
 
     fun assignTag(tag: Tag) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val client = clientFactory.createNextcloudClient(currentAccountProvider.user)
-                val result = PutTagRemoteOperation(tag.id, fileId).execute(client)
+            val client = clientRepository.getNextcloudClient() ?: return@launch
+            val result = PutTagRemoteOperation(tag.id, fileId).execute(client)
 
-                if (result.isSuccess) {
-                    _uiState.update { state ->
-                        if (state is TagUiState.Loaded) {
-                            state.copy(assignedTagIds = state.assignedTagIds + tag.id)
-                        } else {
-                            state
-                        }
+            if (result.isSuccess) {
+                _uiState.update { state ->
+                    if (state is TagUiState.Loaded) {
+                        state.copy(assignedTagIds = state.assignedTagIds + tag.id)
+                    } else {
+                        state
                     }
                 }
-            } catch (e: ClientFactory.CreationException) {
-                // ignore
             }
         }
     }
 
     fun unassignTag(tag: Tag) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val client = clientFactory.createNextcloudClient(currentAccountProvider.user)
-                val result = DeleteTagRemoteOperation(tag.id, fileId).execute(client)
+            val client = clientRepository.getNextcloudClient() ?: return@launch
+            val result = DeleteTagRemoteOperation(tag.id, fileId).execute(client)
 
-                if (result.isSuccess) {
-                    _uiState.update { state ->
-                        if (state is TagUiState.Loaded) {
-                            state.copy(assignedTagIds = state.assignedTagIds - tag.id)
-                        } else {
-                            state
-                        }
+            if (result.isSuccess) {
+                _uiState.update { state ->
+                    if (state is TagUiState.Loaded) {
+                        state.copy(assignedTagIds = state.assignedTagIds - tag.id)
+                    } else {
+                        state
                     }
                 }
-            } catch (e: ClientFactory.CreationException) {
-                // ignore
             }
         }
     }
 
     fun createAndAssignTag(name: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val nextcloudClient = clientFactory.createNextcloudClient(currentAccountProvider.user)
-                val createResult = CreateTagRemoteOperation(name).execute(nextcloudClient)
+            val nextcloudClient = clientRepository.getNextcloudClient() ?: return@launch
+            val createResult = CreateTagRemoteOperation(name).execute(nextcloudClient)
+            if (!createResult.isSuccess) {
+                return@launch
+            }
 
-                if (createResult.isSuccess) {
-                    val ownCloudClient = clientFactory.create(currentAccountProvider.user)
-                    val tagsResult = GetTagsRemoteOperation().execute(ownCloudClient)
+            val ownCloudClient = clientRepository.getOwncloudClient() ?: return@launch
+            val tagsResult = GetTagsRemoteOperation().execute(ownCloudClient)
+            if (!tagsResult.isSuccess) {
+                return@launch
+            }
 
-                    if (tagsResult.isSuccess) {
-                        val allTags = tagsResult.resultData
-                        val newTag = allTags.find { it.name == name }
+            val allTags = tagsResult.resultData
+            val newTag = allTags.find { it.name == name } ?: return@launch
 
-                        if (newTag != null) {
-                            PutTagRemoteOperation(newTag.id, fileId).execute(nextcloudClient)
+            PutTagRemoteOperation(newTag.id, fileId).execute(nextcloudClient)
 
-                            _uiState.update { state ->
-                                if (state is TagUiState.Loaded) {
-                                    state.copy(
-                                        allTags = allTags,
-                                        assignedTagIds = state.assignedTagIds + newTag.id
-                                    )
-                                } else {
-                                    TagUiState.Loaded(
-                                        allTags = allTags,
-                                        assignedTagIds = setOf(newTag.id)
-                                    )
-                                }
-                            }
-                        }
-                    }
+            _uiState.update { state ->
+                if (state is TagUiState.Loaded) {
+                    state.copy(
+                        allTags = allTags,
+                        assignedTagIds = state.assignedTagIds + newTag.id
+                    )
+                } else {
+                    TagUiState.Loaded(
+                        allTags = allTags,
+                        assignedTagIds = setOf(newTag.id)
+                    )
                 }
-            } catch (e: ClientFactory.CreationException) {
-                Log_OC.e("TagManagement", e.message)
             }
         }
     }

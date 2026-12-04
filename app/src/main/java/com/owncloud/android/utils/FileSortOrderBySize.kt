@@ -15,51 +15,32 @@ import java.io.File
 /**
  * Sorts files by sizes
  */
-class FileSortOrderBySize internal constructor(name: String?, ascending: Boolean) : FileSortOrder(name!!, ascending) {
+class FileSortOrderBySize internal constructor(name: String?, ascending: Boolean) :
+    FileSortOrder(name!!, ascending, SortType.SIZE) {
 
-    override fun sortCloudFiles(
-        files: MutableList<OCFile>,
-        foldersBeforeFiles: Boolean,
-        favoritesFirst: Boolean
-    ): MutableList<OCFile> {
-        val sortedBySize = sortServerFiles(files)
-        return super.sortCloudFiles(sortedBySize, foldersBeforeFiles, favoritesFirst)
-    }
+    override fun cloudFileComparator(): Comparator<OCFile> = serverFileComparator()
 
     override fun sortTrashbinFiles(files: MutableList<TrashbinFile>): List<TrashbinFile> {
-        val sortedBySize = sortServerFiles(files)
-        return super.sortTrashbinFiles(sortedBySize)
+        files.sortWith(serverFileComparator())
+        return super.sortTrashbinFiles(files)
     }
 
-    private fun <T : ServerFileInterface> sortServerFiles(files: MutableList<T>): MutableList<T> {
-        files.sortWith { o1: ServerFileInterface, o2: ServerFileInterface ->
-            when {
-                o1.isFolder && o2.isFolder -> sortMultiplier * o1.fileLength.compareTo(o2.fileLength)
-                o1.isFolder -> -1
-                o2.isFolder -> 1
-                else -> sortMultiplier * o1.fileLength.compareTo(o2.fileLength)
-            }
-        }
-        return files
-    }
+    private fun <T : ServerFileInterface> serverFileComparator(): Comparator<T> = compareFoldersFirst(
+        isFolder = ServerFileInterface::isFolder,
+        compareFolders = { o1, o2 -> o1.fileLength.compareTo(o2.fileLength) }
+    )
 
     override fun sortLocalFiles(files: MutableList<File>): List<File> {
         val folderSizes =
             files.associateWith { file -> FileStorageUtils.getFolderSize(file) }
 
-        files.sortWith { o1: File, o2: File ->
-            when {
-                o1.isDirectory && o2.isDirectory -> sortMultiplier * (folderSizes[o1] ?: 0L).compareTo(
-                    folderSizes[o2] ?: 0L
-                )
-
-                o1.isDirectory -> -1
-
-                o2.isDirectory -> 1
-
-                else -> sortMultiplier * o1.length().compareTo(o2.length())
-            }
-        }
+        files.sortWith(
+            compareFoldersFirst(
+                isFolder = File::isDirectory,
+                compareFolders = { o1, o2 -> (folderSizes[o1] ?: 0L).compareTo(folderSizes[o2] ?: 0L) },
+                compareFiles = { o1, o2 -> o1.length().compareTo(o2.length()) }
+            )
+        )
         return files
     }
 }
